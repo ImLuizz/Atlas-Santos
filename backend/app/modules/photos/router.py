@@ -55,8 +55,8 @@ async def upload_photo(
     reflection: Annotated[str | None, Form(max_length=5000)] = None,
     theme_id: Annotated[str | None, Form()] = None,
     travel_day: Annotated[int | None, Form(ge=1, le=7)] = None,
-    latitude: Annotated[float | None, Form()] = None,
-    longitude: Annotated[float | None, Form()] = None,
+    latitude: Annotated[float | None, Form(ge=-90, le=90)] = None,
+    longitude: Annotated[float | None, Form(ge=-180, le=180)] = None,
     location_authorized: Annotated[bool, Form()] = False,
     captured_at: Annotated[str | None, Form()] = None,
     db: AsyncSession = Depends(get_db),
@@ -96,6 +96,22 @@ async def delete_photo(
     user: User = Depends(get_current_user),
 ):
     return await service.delete_photo(photo_id=photo_id, db=db, user=user)
+
+
+@router.get("/{photo_id}", response_model=PhotoResponse)
+async def photo_detail(
+    photo_id: str,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    photo = await db.get(Photo, photo_id)
+    if (
+        photo is None
+        or photo.status == PhotoStatus.REMOVED
+        or not can_view_image(user, photo)
+    ):
+        raise HTTPException(status_code=404, detail="Fotografia não encontrada.")
+    return photo_response(photo)
 
 
 @router.get("/{photo_id}/image")

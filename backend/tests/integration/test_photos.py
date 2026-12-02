@@ -34,6 +34,10 @@ async def test_submission_curation_and_removal(
     assert (await async_client.get(f"{photos}/mine")).json() == []
     queue = await async_client.get(f"{photos}/curation/queue")
     assert [photo["id"] for photo in queue.json()] == [photo_id]
+    review_path = f"/api/v1/ai/photos/{photo_id}/review"
+    assert (
+        await async_client.post(review_path, json={"text": "Vista da orla."})
+    ).status_code == 200
     approved = await async_client.post(f"{photos}/{photo_id}/approve")
     assert approved.json()["status"] == "approved"
     assert [photo["id"] for photo in (await async_client.get(photos)).json()] == [
@@ -41,6 +45,12 @@ async def test_submission_curation_and_removal(
     ]
 
     assert (await async_client.post(login, json=student)).status_code == 200
+    assert (
+        await async_client.post(review_path, json={"text": "Outra descrição"})
+    ).status_code == 403
+    assert (await async_client.get(f"{photos}/{photo_id}")).json()[
+        "ai_description"
+    ] == "Vista da orla."
     edited = await async_client.patch(f"{photos}/{photo_id}", json={"caption": "Orla"})
     assert edited.json()["status"] == "pending"
     assert (await async_client.delete(f"{photos}/{photo_id}")).status_code == 200

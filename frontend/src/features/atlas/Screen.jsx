@@ -1,0 +1,118 @@
+import React, { useEffect, useState } from "react";
+import { apiFetch } from "../../lib/api-client";
+export function useResource(path, onExpired) {
+  const [version, setVersion] = useState(0),
+    [result, setResult] = useState({});
+  useEffect(() => {
+    if (!path) return;
+    const controller = new AbortController();
+    apiFetch(path, { signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted) setResult({ path, version, data });
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        if (err.status === 401) onExpired();
+        else
+          setResult({
+            path,
+            version,
+            error:
+              typeof err.payload?.detail === "string"
+                ? err.payload.detail
+                : "Não foi possível carregar os dados.",
+          });
+      });
+    return () => controller.abort();
+  }, [path, version, onExpired]);
+  return {
+    ...(result.path === path && result.version === version ? result : {}),
+    reload: () => setVersion((v) => v + 1),
+  };
+}
+export function Loaded({ resource, children }) {
+  if (resource.error)
+    return (
+      <p role="alert">
+        {resource.error} <button onClick={resource.reload}>Tentar novamente</button>
+      </p>
+    );
+  if (resource.data == null) return <p role="status">Carregando…</p>;
+  return children(resource.data);
+}
+export function Heading({ label, title, children }) {
+  return (
+    <header className="atlas-heading">
+      <div>
+        <p className="atlas-eyebrow">{label}</p>
+        <h1>{title}</h1>
+        {children && <p>{children}</p>}
+      </div>
+    </header>
+  );
+}
+export function DaySelect({ value, onChange, all = false }) {
+  return (
+    <label>
+      Dia da viagem
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        {all && <option value="">Todos os dias</option>}
+        {Array.from({ length: 7 }, (_, i) => (
+          <option key={i} value={i + 1}>
+            {i + 5} de outubro
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+export function useAction(onExpired) {
+  const [busy, setBusy] = useState(false),
+    [notice, message] = useState(""),
+    [error, setError] = useState(false);
+  async function run(action) {
+    if (busy) return;
+    setBusy(true);
+    message("");
+    setError(false);
+    try {
+      message((await action()) || "");
+    } catch (e) {
+      if (e.status === 401) onExpired();
+      else {
+        setError(true);
+        message(
+          typeof e.payload?.detail === "string"
+            ? e.payload.detail
+            : "Não foi possível concluir a operação. Tente novamente."
+        );
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+  return {
+    busy,
+    run,
+    feedback: notice && <p role={error ? "alert" : "status"}>{notice}</p>,
+  };
+}
+export function photoTitle(photo) {
+  return photo.caption || "Fotografia sem legenda";
+}
+export function photoPath(photo) {
+  return "/fotos/" + encodeURIComponent(photo.id);
+}
+export function photoImage(photo) {
+  return "/api/v1/photos/" + encodeURIComponent(photo.id) + "/image";
+}
+export function queryTeam(team, day) {
+  const params = new URLSearchParams({ team_id: team.id });
+  if (day) params.set("travel_day", day);
+  return "?" + params;
+}
+export const statusNames = {
+  approved: "Publicada",
+  pending: "Em revisão",
+  rejected: "Devolvida",
+};

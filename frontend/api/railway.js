@@ -27,8 +27,7 @@ export default async function handler(req, res) {
     const upstream = await fetch(target, {
       method: req.method,
       headers,
-      body: req.body == null || ["GET", "HEAD"].includes(req.method) ? undefined :
-        typeof req.body === "string" ? req.body : JSON.stringify(req.body),
+      ...(!["GET", "HEAD"].includes(req.method) ? { body: req, duplex: "half" } : {}),
       redirect: "manual",
       signal: AbortSignal.timeout(15000),
     });

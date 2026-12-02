@@ -3,8 +3,12 @@
  */
 export async function apiFetch(endpoint, options = {}) {
   const defaultHeaders = {
-    ...(options.body && !(options.body instanceof FormData) ? { "Content-Type": "application/json" } : {}),
-    ...(options.method === "POST" ? { "X-Atlas-Request": "1" } : {}),
+    ...(options.body && !(options.body instanceof FormData)
+      ? { "Content-Type": "application/json" }
+      : {}),
+    ...(["POST", "PATCH", "PUT", "DELETE"].includes(options.method)
+      ? { "X-Atlas-Request": "1" }
+      : {}),
   };
 
   const response = await fetch(endpoint, {

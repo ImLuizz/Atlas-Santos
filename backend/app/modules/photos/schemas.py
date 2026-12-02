@@ -21,6 +21,7 @@ class PhotoResponse(BaseModel):
 
 
 class PhotoEdit(BaseModel):
+    location_authorized: bool = False
     caption: str | None = Field(default=None, max_length=500)
     reflection: str | None = Field(default=None, max_length=5000)
     theme_id: str | None = None

@@ -147,3 +147,35 @@ async def published_conclusion(
         "id": conclusion.id,
         "final_text": conclusion.final_text,
     }
+
+
+class ReviewedDescription(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+
+
+@router.post("/photos/{photo_id}/review")
+async def review_description(
+    photo_id: str,
+    payload: ReviewedDescription,
+    db: AsyncSession = Depends(get_db),
+    reviewer: User = Depends(require_roles(UserRole.CAPITAO, UserRole.ADMINISTRACAO)),
+):
+    photo = await db.get(Photo, photo_id)
+    if photo is None or photo.status == PhotoStatus.REMOVED:
+        raise HTTPException(status_code=404, detail="Fotografia não encontrada.")
+    if reviewer.role == UserRole.CAPITAO and reviewer.team_id != photo.team_id:
+        raise HTTPException(status_code=403, detail="Fotografia de outra equipe.")
+    text = payload.text.strip()
+    if not text:
+        raise HTTPException(status_code=422, detail="Informe a descrição revisada.")
+    photo.ai_description = text
+    db.add(
+        AuditLog(
+            actor_id=reviewer.id,
+            action="description_reviewed",
+            entity_type="photo",
+            entity_id=photo.id,
+        )
+    )
+    await db.commit()
+    return {"ok": True}
