@@ -11,59 +11,6 @@
   color: var(--ink);
   font-family: "DM Sans", system-ui, sans-serif;
 }
-.atlas-rail {
-  position: sticky;
-  top: 0;
-  height: 100svh;
-  background: var(--deep);
-  color: white;
-  display: flex;
-  flex-direction: column;
-  padding: 28px 18px 20px;
-}
-.atlas-brand {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 55px;
-}
-.atlas-brand img {
-  display: block;
-  width: 142px;
-  filter: brightness(0) invert(1);
-}
-.atlas-rail-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-.atlas-rail nav {
-  margin-top: 24px;
-  display: grid;
-  gap: 3px;
-}
-.atlas-rail nav :is(a, button) {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  border-radius: 9px;
-  padding: 12px;
-  font-size: 15px;
-}
-.atlas-rail nav a {
-  background: #204652;
-}
-.atlas-rail nav a::after {
-  content: "";
-  width: 3px;
-  height: 20px;
-  background: #65a89a;
-  border-radius: 2px;
-  margin-left: auto;
-}
-.atlas-rail nav button:not(:disabled) {
-  color: white;
-}
 .atlas-members {
   margin-top: 20px;
   border: 1px solid var(--line);
@@ -79,51 +26,8 @@
   font-size: 14px;
   padding: 3px 0;
 }
-.atlas-rail nav button {
-  color: #9aaeb4;
-}
 .team-atlas button:disabled {
   cursor: default;
-}
-.atlas-profile {
-  margin-top: auto;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  border-top: 1px solid #35515b;
-  padding: 18px 3px 0;
-}
-.atlas-avatar {
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  width: 34px;
-  height: 34px;
-  background: #c7a877;
-  color: var(--deep);
-  font-size: 12px;
-  font-weight: 700;
-}
-.atlas-profile strong,
-.atlas-profile small {
-  display: block;
-}
-.atlas-profile strong {
-  font-size: 13px;
-}
-.atlas-profile small {
-  color: #a9bbc1;
-  font-size: 10px;
-}
-.atlas-profile button {
-  margin-left: auto;
-  font-size: 12px;
-  padding: 9px 5px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.atlas-menu-toggle {
-  display: none;
 }
 .atlas-main {
   width: 100%;
@@ -131,24 +35,8 @@
   margin: 0 auto;
   padding: 28px clamp(24px, 3.2vw, 50px) 44px;
 }
-.atlas-scope {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 11px;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 14px;
-  margin-bottom: 28px;
-}
-.atlas-scope strong,
 .atlas-stats strong {
   color: var(--ink);
-}
-.atlas-scope span {
-  color: #9bafaf;
-  margin: 0 4px;
 }
 .atlas-heading {
   display: flex;
@@ -201,8 +89,7 @@
   color: var(--muted);
 }
 .atlas-toolbar,
-.atlas-filters,
-.atlas-tabs {
+.atlas-filters {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -212,25 +99,6 @@
   flex-wrap: wrap;
   gap: 12px;
   margin-bottom: 14px;
-}
-.atlas-tabs {
-  background: #e9e8e2;
-  gap: 2px;
-  padding: 4px;
-  border-radius: 8px;
-}
-.atlas-tabs > * {
-  padding: 7px 14px;
-  border-radius: 6px;
-  font-size: 12px;
-}
-.atlas-tabs span {
-  background: white;
-  font-weight: 600;
-  box-shadow: 0 1px 4px #173b4b14;
-}
-.atlas-tabs button {
-  color: var(--muted);
 }
 .atlas-filters select {
   border: 1px solid var(--line);
@@ -288,38 +156,8 @@
   .team-atlas {
     display: block;
   }
-  .atlas-rail {
-    position: relative;
-    height: auto;
-    padding: 9px 18px;
-  }
-  .atlas-brand {
-    min-height: 44px;
-  }
-  .atlas-brand img {
-    width: 92px;
-  }
-  .atlas-menu-toggle {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-  }
-  .atlas-rail-body {
-    display: none;
-  }
-  .atlas-rail-body.is-open {
-    display: flex;
-    padding-bottom: 8px;
-  }
-  .atlas-profile {
-    margin-top: 16px;
-  }
   .atlas-main {
     padding: 18px 16px 32px;
-  }
-  .atlas-scope {
-    margin-bottom: 22px;
   }
   .atlas-stats {
     margin: 16px 0;

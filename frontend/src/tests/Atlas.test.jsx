@@ -60,9 +60,11 @@ it("autentica pela API, restaura a sessão e encerra o acesso direto ao mapa", a
   expect(window.location.pathname).toBe("/mapa");
   view.unmount();
   const reloaded = render(<App />);
-  fireEvent.click(await screen.findByRole("button", { name: "Gestão do grupo" }));
+  fireEvent.click(await screen.findByRole("link", { name: "Equipes", exact: true }));
   const roster = await screen.findByRole("region", { name: "Integrantes da equipe" });
   expect(await within(roster).findByText(/Maria Silva/)).toBeVisible();
+  if (!screen.queryByRole("button", { name: "Sair" }))
+    fireEvent.click(screen.getByRole("button", { name: /Maria Silva/ }));
   fireEvent.click(screen.getByRole("button", { name: "Sair" }));
   expect(await screen.findByRole("heading", { name: "Entrar no Atlas" })).toBeVisible();
   expect(request).toHaveBeenCalledWith(
@@ -93,9 +95,13 @@ it("exibe servidor participante e permite repetir uma saída que falhou", async 
   window.history.replaceState(null, "", "/mapa");
   render(<App />);
   expect(await screen.findByText("Servidor · Porto")).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Gestão do grupo" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Gestão do grupo" })).toBeNull();
+  if (!screen.queryByRole("button", { name: "Sair" }))
+    fireEvent.click(screen.getByRole("button", { name: /Maria Silva/ }));
   fireEvent.click(screen.getByRole("button", { name: "Sair" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível encerrar");
+  if (!screen.queryByRole("button", { name: "Sair" }))
+    fireEvent.click(screen.getByRole("button", { name: /Maria Silva/ }));
   fireEvent.click(screen.getByRole("button", { name: "Sair" }));
   expect(await screen.findByRole("heading", { name: "Entrar no Atlas" })).toBeVisible();
 });

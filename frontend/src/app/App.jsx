@@ -3,10 +3,16 @@ import LoginPage from "../features/auth/LoginPage";
 import LandingPage from "../features/landing/LandingPage";
 import { apiFetch } from "../lib/api-client";
 
+import { atlasView } from "../features/atlas/paths";
+
 const AtlasPage = lazy(() => import("../features/atlas/AtlasPage"));
 
 export function App() {
-  if (/^\/(login|mapa)\/?$/.test(window.location.pathname)) return <Access />;
+  if (
+    atlasView(window.location.pathname) ||
+    /^\/login\/?$/.test(window.location.pathname)
+  )
+    return <Access />;
   return <LandingPage />;
 }
 
@@ -21,7 +27,10 @@ function Access() {
     setAccount(user);
     setStatus("ready");
     setError("");
-    window.history.replaceState(null, "", user ? "/mapa" : "/login");
+    const requested = atlasView(window.location.pathname);
+    if (!user || !requested || (requested === "review" && user.role !== "capitao")) {
+      window.history.replaceState(null, "", user ? "/mapa" : "/login");
+    }
   }
 
   const sessionExpired = useCallback(() => showAccount(null), []);

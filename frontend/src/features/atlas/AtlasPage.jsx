@@ -1,9 +1,13 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import logo from "../../assets/atlas-santos.png";
 import AtlasFilters from "./AtlasFilters";
+import PhotoWorkspace from "../photos/PhotoWorkspace";
 import SantosMap from "./SantosMap";
 import { profileLabel, TeamMembers } from "./TeamMembers";
 import "./atlas.css";
+import "./navigation.css";
+import { atlasPaths, atlasView } from "./paths";
+import Dashboard from "./Dashboard";
 
 const icons = {
   map: (
@@ -38,14 +42,16 @@ const icons = {
       <path d="M4 19h16" />
     </>
   ),
+  close: <path d="m6 6 12 12M18 6 6 18" />,
+  arrow: <path d="m9 18 6-6-6-6" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
 };
 
-function Icon({ name }) {
+function Icon({ name, size = 20 }) {
   return (
     <svg
-      width="19"
-      height="19"
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -61,120 +67,235 @@ function Icon({ name }) {
 
 export default function AtlasPage({ account, onLogout, leaving, onSessionExpired }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [showMembers, setShowMembers] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [day, setDay] = useState("");
   const [theme, setTheme] = useState("");
+  const [view, setView] = useState(() => atlasView(window.location.pathname) || "map");
+  const mobileButton = useRef(null);
+  const closeButton = useRef(null);
+  const profileButton = useRef(null);
+  const profileMenu = useRef(null);
+  const captain = account.role === "capitao";
+  const explorer = ["map", "gallery", "teams"].includes(view);
+
+  function closeDrawer() {
+    setMenuOpen(false);
+    setProfileOpen(false);
+    mobileButton.current?.focus();
+  }
+
+  useEffect(() => {
+    function restore() {
+      setView(atlasView(window.location.pathname) || "map");
+      setMenuOpen(false);
+      setProfileOpen(false);
+    }
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, []);
+
+  useEffect(() => {
+    if (menuOpen) closeButton.current?.focus();
+    const media = window.matchMedia?.("(max-width: 760px)");
+    function resize() {
+      if (!media.matches) setMenuOpen(false);
+    }
+    media?.addEventListener("change", resize);
+    return () => media?.removeEventListener("change", resize);
+  }, [menuOpen]);
+
+  useEffect(() => {
+    function dismiss(event) {
+      if (event.key === "Escape") {
+        if (profileOpen) {
+          setProfileOpen(false);
+          profileButton.current?.focus();
+        } else if (menuOpen) closeDrawer();
+      }
+      if (event.type === "pointerdown" && !profileMenu.current?.contains(event.target))
+        setProfileOpen(false);
+    }
+    document.addEventListener("keydown", dismiss);
+    document.addEventListener("pointerdown", dismiss);
+    return () => {
+      document.removeEventListener("keydown", dismiss);
+      document.removeEventListener("pointerdown", dismiss);
+    };
+  }, [menuOpen, profileOpen]);
+
+  function link(next, label, icon, active = view === next) {
+    return (
+      <a
+        href={atlasPaths[next]}
+        className={[icon && "nav-item", active && "active"].filter(Boolean).join(" ")}
+        aria-current={active ? "page" : undefined}
+        onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          if (window.location.pathname !== atlasPaths[next])
+            window.history.pushState(null, "", atlasPaths[next]);
+          setView(next);
+          setMenuOpen(false);
+          setProfileOpen(false);
+        }}
+      >
+        {icon && <Icon name={icon} />}
+        <span>{label}</span>
+      </a>
+    );
+  }
   return (
     <div className="team-atlas">
-      <aside className="atlas-rail">
-        <div className="atlas-brand">
-          <a href="/" aria-label="Atlas Santos — página inicial">
+      <div className="mobile-top" inert={menuOpen ? "" : undefined}>
+        <button
+          ref={mobileButton}
+          aria-label="Abrir menu"
+          aria-controls="atlas-sidebar"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen(true)}
+        >
+          <Icon name="menu" />
+        </button>
+        <img src={logo} alt="Atlas Santos" />
+      </div>
+      <aside id="atlas-sidebar" className={"sidebar" + (menuOpen ? " open" : "")}>
+        <div className="brand">
+          <a href="/" aria-label="Atlas Santos — início">
             <img src={logo} alt="Atlas Santos" />
           </a>
-          <button
-            className="atlas-menu-toggle"
-            aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
-            aria-expanded={menuOpen}
-            aria-controls="atlas-sidebar-content"
-            onClick={() => setMenuOpen(!menuOpen)}
-          >
-            <Icon name="menu" />
-          </button>
         </div>
-        <div
-          id="atlas-sidebar-content"
-          className={`atlas-rail-body ${menuOpen ? "is-open" : ""}`}
+        <button
+          className="close-nav"
+          ref={closeButton}
+          aria-label="Fechar menu"
+          onClick={closeDrawer}
         >
-          <nav aria-label="Navegação do atlas">
-            <a href="#atlas-title" aria-current="page" onClick={() => setMenuOpen(false)}>
-              <Icon name="map" />
-              Atlas da equipe
-            </a>
-            <button disabled>
-              <Icon name="image" />
-              Meu painel
-            </button>
-            <button disabled>
-              <Icon name="upload" />
-              Minhas fotos
-            </button>
-            {account.role === "capitao" && (
-              <button
-                aria-expanded={showMembers}
-                onClick={() => {
-                  setShowMembers(!showMembers);
-                  setMenuOpen(false);
-                }}
-              >
-                <Icon name="users" />
-                Gestão do grupo
-              </button>
-            )}
-          </nav>
-          <div className="atlas-profile">
-            <span className="atlas-avatar" aria-hidden="true">
-              {account.name
-                .split(" ")
-                .map((part) => part[0])
-                .join("")}
-            </span>
+          <Icon name="close" />
+        </button>
+        <nav aria-label="Principal">
+          {link("map", "Atlas da equipe", "map", explorer)}
+          {link("dashboard", "Meu painel", "image")}
+          {link("mine", "Minhas fotos", "upload")}
+          {captain && link("review", "Gestão do grupo", "users")}
+        </nav>
+        <div className="profile-menu" ref={profileMenu}>
+          <button
+            className="profile"
+            ref={profileButton}
+            aria-expanded={profileOpen}
+            aria-controls="atlas-account"
+            onClick={() => setProfileOpen(!profileOpen)}
+          >
+            <div className="avatar" aria-hidden="true">
+              {account.name.slice(0, 2).toUpperCase()}
+            </div>
             <div>
               <strong>{account.name}</strong>
-              <small>
+              <span>
                 {profileLabel(account)} · {account.team.name}
-              </small>
+              </span>
             </div>
-            <button onClick={onLogout} disabled={leaving}>
-              {leaving ? "Saindo…" : "Sair"}
-            </button>
-          </div>
+            <Icon name="arrow" size={16} />
+          </button>
+          {profileOpen && (
+            <div className="profile-popover" id="atlas-account">
+              <strong>Minha conta</strong>
+              <button onClick={onLogout} disabled={leaving}>
+                {leaving ? "Saindo…" : "Sair"}
+              </button>
+            </div>
+          )}
         </div>
       </aside>
-      <main className="atlas-main">
-        <div className="atlas-scope">
-          Equipe <strong>{account.team.name}</strong>
-          <span aria-hidden="true">/</span> Atlas{" "}
+      {menuOpen && (
+        <div className="nav-backdrop" onClick={closeDrawer} aria-hidden="true" />
+      )}
+      <main className="atlas-main" inert={menuOpen ? "" : undefined}>
+        <div className="scope-bar">
+          <span>Equipe</span>
+          <strong>{account.team.name}</strong>
+          <i>/</i>
+          <span>Atlas</span>
           <strong>{account.team.atlas_name}</strong>
         </div>
-        <header className="atlas-heading">
-          <div>
-            <p className="atlas-eyebrow">Atlas da equipe</p>
-            <h1 id="atlas-title">{account.team.atlas_name}</h1>
-            <p>Percursos do estudo do meio em Santos.</p>
-          </div>
-          <button className="atlas-export" disabled>
-            <Icon name="download" />
-            Exportar
-          </button>
-        </header>
-        {showMembers && (
-          <TeamMembers team={account.team} onSessionExpired={onSessionExpired} />
+        {explorer && (
+          <>
+            <header className="atlas-heading">
+              <div>
+                <p className="atlas-eyebrow">Atlas da equipe</p>
+                <h1>{account.team.atlas_name}</h1>
+                <p>Percursos do estudo do meio em Santos.</p>
+              </div>
+              <button className="atlas-export" disabled>
+                <Icon name="download" />
+                Exportar
+              </button>
+            </header>
+            <div className="atlas-stats">
+              <span>
+                <strong>1</strong> equipe
+              </span>
+              <span>
+                <strong>{account.team.name}</strong> equipe responsável
+              </span>
+            </div>
+            <div className="atlas-toolbar">
+              <nav className="tabs" aria-label="Visualizações do atlas">
+                {link("map", "Mapa")}
+                {link("gallery", "Galeria")}
+                {link("teams", "Equipes")}
+              </nav>
+              {view !== "teams" && (
+                <AtlasFilters
+                  day={day}
+                  theme={theme}
+                  onDayChange={setDay}
+                  onThemeChange={setTheme}
+                />
+              )}
+            </div>
+          </>
         )}
-        <div className="atlas-stats">
-          <span>
-            <strong>1</strong> equipe
-          </span>
-          <span>
-            <strong>0</strong> registros no filtro
-          </span>
-          <span>
-            <strong>{account.team.name}</strong> equipe responsável
-          </span>
-        </div>
-        <div className="atlas-toolbar">
-          <div className="atlas-tabs" aria-label="Visualizações do atlas" role="group">
-            <span aria-current="page">Mapa</span>
-            <button disabled>Galeria</button>
-            <button disabled>Equipes</button>
-          </div>
-          <AtlasFilters
+        {view === "map" && <SantosMap />}
+        {view === "teams" &&
+          (captain ? (
+            <TeamMembers team={account.team} onSessionExpired={onSessionExpired} />
+          ) : (
+            <section className="atlas-members">
+              <h2>{account.team.name}</h2>
+              <p>{account.team.atlas_name}</p>
+            </section>
+          ))}
+        {view === "dashboard" && (
+          <Dashboard
+            account={account}
+            onSessionExpired={onSessionExpired}
+            photosLink={link("mine", "Gerenciar fotografias")}
+            reviewLink={captain && link("review", "Abrir fila")}
+          />
+        )}
+        {view === "review" && captain && (
+          <nav className="area-tabs" aria-label="Gestão do grupo">
+            <div>
+              {link("review", "Curadoria")}
+              <button disabled>Percurso</button>
+              <button disabled>Descrições por IA</button>
+            </div>
+            <button className="area-export" disabled>
+              Exportar
+            </button>
+          </nav>
+        )}
+        {(["gallery", "mine"].includes(view) || (view === "review" && captain)) && (
+          <PhotoWorkspace
+            key={view}
+            view={view}
+            account={account}
             day={day}
             theme={theme}
-            onDayChange={setDay}
-            onThemeChange={setTheme}
+            onSessionExpired={onSessionExpired}
           />
-        </div>
-        <SantosMap />
+        )}
       </main>
     </div>
   );
