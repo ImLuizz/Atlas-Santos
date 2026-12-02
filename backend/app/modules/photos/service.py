@@ -3,7 +3,7 @@ from io import BytesIO
 
 from app.core.config import settings
 from app.db.audit import AuditLog
-from app.integrations.storage.local import local_storage
+from app.integrations.storage.provider import photo_storage
 from app.modules.auth.models import User, UserRole
 from app.modules.photos.exif import exif_gps
 from app.modules.photos.models import Photo, PhotoStatus
@@ -34,15 +34,6 @@ async def upload_photo(
 ):
     if not user.team_id:
         raise HTTPException(status_code=422, detail="Usuário sem equipe vinculada.")
-    count = (
-        await db.execute(
-            select(func.count(Photo.id)).where(
-                Photo.owner_id == user.id, Photo.status != PhotoStatus.REMOVED
-            )
-        )
-    ).scalar_one()
-    if count >= user.photo_quota:
-        raise HTTPException(status_code=409, detail="Cota de fotografias atingida.")
     content = await file.read(MAX_IMAGE_SIZE + 1)
     if len(content) > MAX_IMAGE_SIZE:
         raise HTTPException(
@@ -101,11 +92,19 @@ async def upload_photo(
             detail="Arquivo de imagem inválido.",
         ) from None
 
+    await db.refresh(user, with_for_update=True)
+    count = (
+        await db.execute(
+            select(func.count(Photo.id)).where(
+                Photo.owner_id == user.id, Photo.status != PhotoStatus.REMOVED
+            )
+        )
+    ).scalar_one()
+    if count >= user.photo_quota:
+        raise HTTPException(status_code=409, detail="Cota de fotografias atingida.")
     photo_id = __import__("uuid").uuid4().hex
     original_key = f"originals/{user.id}/{photo_id}.bin"
     derived_key = f"derived/{user.id}/{photo_id}.jpg"
-    await local_storage.put(original_key, content)
-    await local_storage.put(derived_key, output.getvalue())
     photo = Photo(
         id=photo_id,
         owner_id=user.id,
@@ -136,7 +135,16 @@ async def upload_photo(
             details={"status": photo.status.value},
         )
     )
-    await db.commit()
+    await db.flush()
+    try:
+        await photo_storage().put(original_key, content)
+        await photo_storage().put(derived_key, output.getvalue())
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        await photo_storage().delete_object(original_key)
+        await photo_storage().delete_object(derived_key)
+        raise
     await db.refresh(photo)
     return photo_response(photo)
 
@@ -170,7 +178,7 @@ async def edit_photo(photo_id: str, payload: PhotoEdit, db: AsyncSession, user: 
 
 async def delete_photo(photo_id: str, db: AsyncSession, user: User):
     photo = await db.get(Photo, photo_id)
-    if photo is None or photo.status == PhotoStatus.REMOVED:
+    if photo is None:
         raise HTTPException(status_code=404, detail="Fotografia não encontrada.")
     if user.role == UserRole.ADMINISTRACAO:
         pass
@@ -178,6 +186,10 @@ async def delete_photo(photo_id: str, db: AsyncSession, user: User):
         pass
     else:
         raise HTTPException(status_code=403, detail="Permissão insuficiente.")
+    if photo.status == PhotoStatus.REMOVED:
+        await photo_storage().delete_object(photo.derived_key)
+        await photo_storage().delete_object(photo.original_key)
+        return {"ok": True}
     photo.status = PhotoStatus.REMOVED
     photo.removed_at = datetime.now(UTC)
     db.add(
@@ -189,6 +201,6 @@ async def delete_photo(photo_id: str, db: AsyncSession, user: User):
         )
     )
     await db.commit()
-    await local_storage.delete_object(photo.derived_key)
-    await local_storage.delete_object(photo.original_key)
+    await photo_storage().delete_object(photo.derived_key)
+    await photo_storage().delete_object(photo.original_key)
     return {"ok": True}

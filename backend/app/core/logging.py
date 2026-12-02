@@ -15,6 +15,7 @@ def setup_logging() -> None:
         handlers=[logging.StreamHandler(sys.stdout)],
         force=True,
     )
+    logging.getLogger("botocore").setLevel(logging.WARNING)
     # Quiet overly chatty loggers in dev
     logging.getLogger("uvicorn.access").setLevel(logging.INFO)
     logging.getLogger("sqlalchemy.engine").setLevel(

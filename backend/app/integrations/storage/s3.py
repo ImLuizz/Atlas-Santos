@@ -1,3 +1,5 @@
+import asyncio
+
 from app.core.config import settings
 from app.integrations.storage.base import ObjectStorageAdapter
 
@@ -56,9 +58,31 @@ class S3ObjectStorage(ObjectStorageAdapter):
         except Exception:
             return False
 
+    async def put(self, key: str, content: bytes):
+        await asyncio.to_thread(
+            self.client.put_object, Bucket=self.bucket, Key=key, Body=content
+        )
+
+    async def get(self, key: str):
+        from botocore.exceptions import ClientError
+
+        def download():
+            try:
+                response = self.client.get_object(Bucket=self.bucket, Key=key)
+            except ClientError as exc:
+                if exc.response["Error"]["Code"] in {"NoSuchKey", "404"}:
+                    return None
+                raise
+            stream = response["Body"]
+            try:
+                return stream.read()
+            finally:
+                stream.close()
+
+        return await asyncio.to_thread(download)
+
     async def delete_object(self, object_key: str) -> bool:
-        try:
-            self.client.delete_object(Bucket=self.bucket, Key=object_key)
-            return True
-        except Exception:
-            return False
+        await asyncio.to_thread(
+            self.client.delete_object, Bucket=self.bucket, Key=object_key
+        )
+        return True

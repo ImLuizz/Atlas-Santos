@@ -94,3 +94,5 @@ lerna-debug.log*
 vitest.config.ts.timestamp-*
 vitest.config.js.timestamp-*
 
+
+.atlas-media/

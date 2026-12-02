@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from app.db.session import get_db
-from app.integrations.storage.local import local_storage
+from app.integrations.storage.provider import photo_storage
 from app.modules.auth.dependencies import get_current_user, require_roles
 from app.modules.auth.models import User, UserRole
 from app.modules.photos import curation, service
@@ -127,13 +127,13 @@ async def photo_image(
         raise HTTPException(
             status_code=403, detail="Fotografia não autorizada para exibição."
         )
-    content = await local_storage.get(photo.derived_key)
+    content = await photo_storage().get(photo.derived_key)
     if content is None:
         raise HTTPException(status_code=404, detail="Arquivo derivado não disponível.")
     return Response(
         content=content,
         media_type="image/jpeg",
-        headers={"Cache-Control": "private, max-age=300"},
+        headers={"Cache-Control": "private, no-store"},
     )
 
 

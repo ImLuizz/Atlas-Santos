@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     )
 
     # Storage (Railway Buckets / S3)
+    STORAGE_LOCAL_DIR: str = ".atlas-media"
     STORAGE_BUCKET_NAME: str = Field(default="atlas-santos-media-dev")
     STORAGE_ENDPOINT_URL: str | None = None
     STORAGE_ACCESS_KEY_ID: SecretStr | None = None

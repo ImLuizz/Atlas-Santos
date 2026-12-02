@@ -33,6 +33,17 @@ def override_settings():
 
 
 @pytest.fixture(autouse=True)
+def temporary_media(tmp_path, monkeypatch):
+    from app.integrations.storage.provider import photo_storage
+
+    monkeypatch.setattr(settings, "STORAGE_LOCAL_DIR", str(tmp_path))
+    monkeypatch.setattr(settings, "STORAGE_ENDPOINT_URL", None)
+    photo_storage.cache_clear()
+    yield
+    photo_storage.cache_clear()
+
+
+@pytest.fixture(autouse=True)
 async def setup_test_db():
     async with test_engine.begin() as conn:
         await conn.run_sync(metadata.create_all)

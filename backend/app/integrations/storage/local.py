@@ -1,35 +1,27 @@
-from app.integrations.storage.base import ObjectStorageAdapter
+import asyncio
+from pathlib import Path
 
 
-class InMemoryObjectStorage(ObjectStorageAdapter):
-    """Safe local fallback used when Railway/S3 credentials are absent."""
+class DiskPhotoStorage:
+    def __init__(self, root: str):
+        self.root = Path(root).resolve()
 
-    objects: dict[str, bytes] = {}
+    def path(self, key: str) -> Path:
+        path = (self.root / key).resolve()
+        if not path.is_relative_to(self.root) or path == self.root:
+            raise ValueError("Chave de armazenamento inválida.")
+        return path
 
-    async def put(self, object_key: str, content: bytes) -> None:
-        self.objects[object_key] = content
+    async def put(self, key: str, content: bytes):
+        path = self.path(key)
+        await asyncio.to_thread(path.parent.mkdir, parents=True, exist_ok=True)
+        await asyncio.to_thread(path.write_bytes, content)
 
-    async def get(self, object_key: str) -> bytes | None:
-        return self.objects.get(object_key)
+    async def get(self, key: str):
+        try:
+            return await asyncio.to_thread(self.path(key).read_bytes)
+        except FileNotFoundError:
+            return None
 
-    async def generate_presigned_upload_url(
-        self,
-        object_key: str,
-        expires_in_seconds: int = 600,
-        max_size_bytes: int = 15 * 1024 * 1024,
-    ) -> str:
-        return f"/local-storage/{object_key}"
-
-    async def generate_presigned_download_url(
-        self, object_key: str, expires_in_seconds: int = 300
-    ) -> str:
-        return f"/local-storage/{object_key}"
-
-    async def check_object_exists(self, object_key: str) -> bool:
-        return object_key in self.objects
-
-    async def delete_object(self, object_key: str) -> bool:
-        return self.objects.pop(object_key, None) is not None
-
-
-local_storage = InMemoryObjectStorage()
+    async def delete_object(self, key: str):
+        await asyncio.to_thread(self.path(key).unlink, missing_ok=True)

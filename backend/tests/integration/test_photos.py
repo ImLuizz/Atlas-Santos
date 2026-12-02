@@ -26,6 +26,12 @@ async def test_submission_curation_and_removal(
     assert submitted.status_code == 200
     assert submitted.json()["status"] == "pending"
     photo_id = submitted.json()["id"]
+    from app.integrations.storage.provider import photo_storage
+
+    photo_storage.cache_clear()
+    reopened = await async_client.get(f"{photos}/{photo_id}/image")
+    assert reopened.status_code == 200
+    assert Image.open(BytesIO(reopened.content)).size == (8, 8)
     assert (await async_client.get(photos)).json() == []
     mine = (await async_client.get(f"{photos}/mine")).json()
     assert [photo["id"] for photo in mine] == [photo_id]
