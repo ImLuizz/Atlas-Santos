@@ -27,8 +27,11 @@ async def test_submission_curation_and_removal(
     assert submitted.json()["status"] == "pending"
     photo_id = submitted.json()["id"]
     assert (await async_client.get(photos)).json() == []
+    mine = (await async_client.get(f"{photos}/mine")).json()
+    assert [photo["id"] for photo in mine] == [photo_id]
 
     assert (await async_client.post(login, json=captain)).status_code == 200
+    assert (await async_client.get(f"{photos}/mine")).json() == []
     queue = await async_client.get(f"{photos}/curation/queue")
     assert [photo["id"] for photo in queue.json()] == [photo_id]
     approved = await async_client.post(f"{photos}/{photo_id}/approve")
@@ -41,4 +44,5 @@ async def test_submission_curation_and_removal(
     edited = await async_client.patch(f"{photos}/{photo_id}", json={"caption": "Orla"})
     assert edited.json()["status"] == "pending"
     assert (await async_client.delete(f"{photos}/{photo_id}")).status_code == 200
+    assert (await async_client.get(f"{photos}/mine")).json() == []
     assert (await async_client.get(f"{photos}/{photo_id}/image")).status_code == 404

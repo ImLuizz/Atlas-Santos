@@ -21,6 +21,7 @@ ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
 async def upload_photo(
     *,
     file: UploadFile,
+    location_authorized: bool,
     caption: str | None,
     reflection: str | None,
     theme_id: str | None,
@@ -113,6 +114,7 @@ async def upload_photo(
         status=PhotoStatus.APPROVED
         if user.role == UserRole.CAPITAO
         else PhotoStatus.PENDING,
+        location_authorized=location_authorized,
         original_key=original_key,
         derived_key=derived_key,
         caption=caption,

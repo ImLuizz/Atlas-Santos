@@ -10,6 +10,7 @@ from app.modules.photos.schemas import PhotoEdit, PhotoResponse
 from app.modules.photos.visibility import can_view_image, gallery_query, photo_response
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import Response
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter()
@@ -35,6 +36,18 @@ async def gallery(
     return [photo_response(p) for p in photos]
 
 
+@router.get("/mine", response_model=list[PhotoResponse])
+async def my_photos(
+    db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
+):
+    photos = await db.scalars(
+        select(Photo)
+        .where(Photo.owner_id == user.id, Photo.status != PhotoStatus.REMOVED)
+        .order_by(Photo.created_at.desc(), Photo.id)
+    )
+    return [photo_response(photo) for photo in photos]
+
+
 @router.post("", response_model=PhotoResponse)
 async def upload_photo(
     file: Annotated[UploadFile, File(...)],
@@ -44,12 +57,14 @@ async def upload_photo(
     travel_day: Annotated[int | None, Form(ge=1, le=7)] = None,
     latitude: Annotated[float | None, Form()] = None,
     longitude: Annotated[float | None, Form()] = None,
+    location_authorized: Annotated[bool, Form()] = False,
     captured_at: Annotated[str | None, Form()] = None,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_roles(UserRole.PARTICIPANTE, UserRole.CAPITAO)),
 ):
     return await service.upload_photo(
         file=file,
+        location_authorized=location_authorized,
         caption=caption,
         reflection=reflection,
         theme_id=theme_id,
