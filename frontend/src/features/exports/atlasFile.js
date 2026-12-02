@@ -15,7 +15,9 @@ async function imageData(photo) {
   const result = await fetch(photoImage(photo), { credentials: "same-origin" });
   if (!result.ok || !result.headers.get("Content-Type")?.startsWith("image/"))
     throw new Error("Imagem indisponível");
-  const blob = await result.blob();
+  return dataUrl(await result.blob());
+}
+function dataUrl(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result);
@@ -29,7 +31,7 @@ function escape(value) {
     (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&#39;" })[c]
   );
 }
-function locationCollection(photos, include) {
+function locationCollection(photos, include, routes) {
   const points = geoPhotos(photos).map((p) => ({
     type: "Feature",
     geometry: { type: "Point", coordinates: [p.longitude, p.latitude] },
@@ -40,14 +42,14 @@ function locationCollection(photos, include) {
       ...(include && p.reflection ? { olhar: p.reflection } : {}),
     },
   }));
-  const paths = dayPaths(photos).map((coords) => ({
+  const paths = dayPaths(photos, routes).map((coords) => ({
     type: "Feature",
     geometry: { type: "LineString", coordinates: coords },
     properties: { estimado: true },
   }));
   return { type: "FeatureCollection", features: [...points, ...paths] };
 }
-function drawMap(photos, heading) {
+function drawMap(photos, heading, routes) {
   const canvas = document.createElement("canvas");
   canvas.width = 1400;
   canvas.height = 900;
@@ -64,20 +66,31 @@ function drawMap(photos, heading) {
     100
   );
   const points = geoPhotos(photos);
+  const paths = dayPaths(photos, routes);
   if (points.length) {
-    const lng = points.map((p) => p.longitude),
-      lat = points.map((p) => p.latitude),
-      cx = (Math.min(...lng) + Math.max(...lng)) / 2,
-      cy = (Math.min(...lat) + Math.max(...lat)) / 2,
+    let west = points[0].longitude,
+      east = west,
+      south = points[0].latitude,
+      north = south;
+    function extend([x, y]) {
+      west = Math.min(west, x);
+      east = Math.max(east, x);
+      south = Math.min(south, y);
+      north = Math.max(north, y);
+    }
+    points.forEach((p) => extend([p.longitude, p.latitude]));
+    paths.forEach((line) => line.forEach(extend));
+    const cx = (west + east) / 2,
+      cy = (north + south) / 2,
       cos = Math.cos((cy * Math.PI) / 180);
     const scale = Math.min(
-      1260 / Math.max(0.001, (Math.max(...lng) - Math.min(...lng)) * cos),
-      650 / Math.max(0.001, Math.max(...lat) - Math.min(...lat))
+      1260 / Math.max(0.001, (east - west) * cos),
+      650 / Math.max(0.001, north - south)
     );
     const xy = ([x, y]) => [700 + (x - cx) * cos * scale, 475 - (y - cy) * scale];
     ctx.strokeStyle = "#2f7568";
     ctx.lineWidth = 5;
-    for (const path of dayPaths(photos)) {
+    for (const path of paths) {
       ctx.beginPath();
       path.forEach((p, i) => ctx[i ? "lineTo" : "moveTo"](...xy(p)));
       ctx.stroke();
@@ -88,7 +101,15 @@ function drawMap(photos, heading) {
       ctx.fill();
     }
   }
-  ctx.fillText(points.length + " registros no mapa · Atlas Santos", 48, 860);
+  ctx.fillText(
+    points.length +
+      " registros no mapa · Atlas Santos" +
+      (routes.some((r) => r.provider_name === "mapbox/walking")
+        ? " · © Mapbox / © OpenStreetMap"
+        : ""),
+    48,
+    860
+  );
   return new Promise((resolve, reject) =>
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error("PNG indisponível"))),
@@ -96,15 +117,18 @@ function drawMap(photos, heading) {
     )
   );
 }
-export async function exportAtlas(format, photos, heading, include) {
+export async function exportAtlas(format, photos, heading, include, routes = []) {
   let file;
   const safeHeading = escape(heading);
   if (format === "GeoJSON") {
-    file = new Blob([JSON.stringify(locationCollection(photos, include), null, 2)], {
-      type: "application/geo+json",
-    });
+    file = new Blob(
+      [JSON.stringify(locationCollection(photos, include, routes), null, 2)],
+      {
+        type: "application/geo+json",
+      }
+    );
   }
-  if (format === "PNG") file = await drawMap(photos, heading);
+  if (format === "PNG") file = await drawMap(photos, heading, routes);
   if (format === "HTML") {
     const records = [];
     for (const p of photos) {
@@ -128,7 +152,9 @@ export async function exportAtlas(format, photos, heading, include) {
           safeHeading +
           "</title><style>body{max-width:52rem;margin:auto;padding:2rem;color:#173b4b;font:17px/1.5 system-ui}img{max-width:100%;max-height:70vh}article{border-top:1px solid #ccc;padding-block:1rem}blockquote{white-space:pre-wrap}</style><h1>" +
           safeHeading +
-          "</h1>" +
+          '</h1><img alt="Mapa esquemático do percurso" src="' +
+          (await dataUrl(await drawMap(photos, heading, routes))) +
+          '">' +
           records.join("") +
           "</html>",
       ],
@@ -139,7 +165,7 @@ export async function exportAtlas(format, photos, heading, include) {
     const { jsPDF } = await import("jspdf");
     const pdf = new jsPDF();
     pdf.setProperties({ title: heading });
-    const overview = await drawMap(photos, heading);
+    const overview = await drawMap(photos, heading, routes);
     pdf.setFontSize(20);
     pdf.text(title, 16, 25);
     pdf.setFontSize(13);

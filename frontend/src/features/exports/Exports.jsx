@@ -89,7 +89,8 @@ export default function Exports({ team, onSessionExpired }) {
                   team.atlas_name +
                     " · " +
                     (day ? Number(day) + 4 + " de outubro" : "Todos os dias"),
-                  include
+                  include,
+                  await apiFetch("/api/v1/routes" + queryTeam(team, day))
                 );
                 return "Arquivo gerado. O download foi iniciado.";
               })

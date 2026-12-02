@@ -11,12 +11,33 @@ export function geoPhotos(photos) {
     )
     .sort((a, b) => captureTime(a) - captureTime(b) || a.id.localeCompare(b.id));
 }
-export function dayPaths(photos) {
+export function dayPaths(photos, routes = []) {
   const days = new Map();
-  for (const p of geoPhotos(photos)) {
-    if (!p.travel_day) continue;
-    if (!days.has(p.travel_day)) days.set(p.travel_day, []);
-    days.get(p.travel_day).push([p.longitude, p.latitude]);
+  for (const photo of geoPhotos(photos)) {
+    if (!photo.travel_day) continue;
+    const key = JSON.stringify([photo.team_id, photo.travel_day]);
+    if (!days.has(key)) days.set(key, []);
+    days.get(key).push(photo);
   }
-  return [...days.values()].filter((points) => points.length > 1);
+  return [...days.values()].flatMap((items) => {
+    if (items.length < 2) return [];
+    const first = items[0];
+    const match = routes.find(
+      (r) =>
+        r.team_id === first.team_id &&
+        r.travel_day === first.travel_day &&
+        r.source_ids.length === items.length &&
+        r.source_ids.every(
+          (id, i) =>
+            id === items[i].id &&
+            r.source_positions[i][0] === items[i].longitude &&
+            r.source_positions[i][1] === items[i].latitude
+        )
+    );
+    if (match)
+      return match.geometry.type === "LineString"
+        ? [match.geometry.coordinates]
+        : match.geometry.coordinates;
+    return [items.map((p) => [p.longitude, p.latitude])];
+  });
 }

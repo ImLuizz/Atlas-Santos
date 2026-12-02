@@ -13,10 +13,15 @@ import { walkingSuggestion } from "./walking";
 const SantosMap = React.lazy(() => import("./SantosMap"));
 
 import { geoPhotos, dayPaths } from "./geometry";
-export function ExplorerMap({ photos, resource }) {
+export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
+  const routes = useResource(
+    "/api/v1/routes" + queryTeam(team, day ? Number(day) - 4 : ""),
+    onSessionExpired,
+    true
+  );
   return (
     <>
-      <SantosMap photos={photos} paths={dayPaths(photos)} />
+      <SantosMap photos={photos} paths={dayPaths(photos, routes.data)} />
       {resource.error && (
         <p role="alert">
           {resource.error} <button onClick={resource.reload}>Tentar novamente</button>
@@ -27,6 +32,7 @@ export function ExplorerMap({ photos, resource }) {
 }
 export default function Percurso({ team, onSessionExpired }) {
   const [day, setDay] = useState("1");
+  const routes = useResource("/api/v1/routes" + queryTeam(team, day), onSessionExpired);
   const photos = useResource("/api/v1/photos" + queryTeam(team, day), onSessionExpired);
   return (
     <>
@@ -41,13 +47,18 @@ export default function Percurso({ team, onSessionExpired }) {
       </div>
       <Loaded resource={photos}>
         {(items) => (
-          <RouteDraft
-            key={team.id + day}
-            team={team}
-            day={day}
-            photos={items}
-            onSessionExpired={onSessionExpired}
-          />
+          <Loaded resource={routes}>
+            {(versions) => (
+              <RouteDraft
+                saved={versions.find((r) => r.approved)}
+                key={team.id + day}
+                team={team}
+                day={day}
+                photos={items}
+                onSessionExpired={onSessionExpired}
+              />
+            )}
+          </Loaded>
         )}
       </Loaded>
     </>
@@ -61,7 +72,7 @@ function sections(stops) {
   }
   return paths.filter((path) => path.length > 1);
 }
-function RouteDraft({ photos, team, day, onSessionExpired }) {
+function RouteDraft({ photos, team, day, saved, onSessionExpired }) {
   const original = useMemo(
     () =>
       geoPhotos(photos).map((p) => ({
@@ -71,10 +82,32 @@ function RouteDraft({ photos, team, day, onSessionExpired }) {
       })),
     [photos]
   );
-  const [stops, setStops] = useState(original),
+  const [stops, setStops] = useState(() =>
+      saved
+        ? saved.stops.map((s) => ({
+            ...original.find((p) => p.id === s.photo_id),
+            id: s.photo_id || crypto.randomUUID(),
+            label:
+              original.find((p) => p.id === s.photo_id)?.label || "Ponto intermediário",
+            manual: !s.photo_id,
+            position: s.position,
+            split: s.split_after,
+          }))
+        : original
+    ),
     [adding, setAdding] = useState(false),
     [message, setMessage] = useState("");
-  const [suggestion, setSuggestion] = useState(null),
+  const [suggestion, setSuggestion] = useState(() =>
+      saved?.provider_name === "mapbox/walking"
+        ? {
+            paths:
+              saved.geometry.type === "LineString"
+                ? [saved.geometry.coordinates]
+                : saved.geometry.coordinates,
+            meters: saved.estimated_distance_meters,
+          }
+        : null
+    ),
     [loading, setLoading] = useState(false);
   const active = useRef(null);
   const [review, setReview] = useState(false);
@@ -156,6 +189,7 @@ function RouteDraft({ photos, team, day, onSessionExpired }) {
                     await apiFetch("/api/v1/routes/revisions" + queryTeam(team, day), {
                       method: "POST",
                       body: JSON.stringify({
+                        source_ids: original.map((p) => p.id),
                         stops: stops.map((s) => ({
                           photo_id: s.manual ? null : s.id,
                           position: s.position,
@@ -216,7 +250,7 @@ function RouteDraft({ photos, team, day, onSessionExpired }) {
             }) +
             " km estimados."
           : "A linha liga as fotografias em sequência. Solicite uma sugestão para estimar as ruas percorridas."}{" "}
-        Os ajustes duram até sair do dia. A aprovação aguarda o serviço de versionamento.
+        Aprove a versão para usar este traçado no mapa e nas exportações.
       </p>
       {stops.length === 0 ? (
         <p className="photo-empty">

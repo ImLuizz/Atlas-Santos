@@ -1,30 +1,51 @@
 import React, { useEffect, useState } from "react";
 import { apiFetch } from "../../lib/api-client";
-export function useResource(path, onExpired) {
+export function useResource(path, onExpired, refreshWhileVisible = false) {
   const [version, setVersion] = useState(0),
     [result, setResult] = useState({});
   useEffect(() => {
     if (!path) return;
     const controller = new AbortController();
-    apiFetch(path, { signal: controller.signal })
-      .then((data) => {
-        if (!controller.signal.aborted) setResult({ path, version, data });
-      })
-      .catch((err) => {
-        if (controller.signal.aborted) return;
-        if (err.status === 401) onExpired();
-        else
-          setResult({
-            path,
-            version,
-            error:
-              typeof err.payload?.detail === "string"
-                ? err.payload.detail
-                : "Não foi possível carregar os dados.",
-          });
-      });
+    let loading = false;
+    function load() {
+      if (loading) return;
+      loading = true;
+      apiFetch(path, { signal: controller.signal })
+        .then((data) => {
+          if (!controller.signal.aborted) setResult({ path, version, data });
+        })
+        .catch((err) => {
+          if (controller.signal.aborted) return;
+          if (err.status === 401) onExpired();
+          else
+            setResult({
+              path,
+              version,
+              error:
+                typeof err.payload?.detail === "string"
+                  ? err.payload.detail
+                  : "Não foi possível carregar os dados.",
+            });
+        })
+        .finally(() => {
+          loading = false;
+        });
+    }
+    load();
+    function refresh() {
+      if (!document.hidden) load();
+    }
+    if (refreshWhileVisible) {
+      const timer = window.setInterval(refresh, 15000);
+      window.addEventListener("focus", refresh);
+      return () => {
+        clearInterval(timer);
+        window.removeEventListener("focus", refresh);
+        controller.abort();
+      };
+    }
     return () => controller.abort();
-  }, [path, version, onExpired]);
+  }, [path, version, onExpired, refreshWhileVisible]);
   return {
     ...(result.path === path && result.version === version ? result : {}),
     reload: () => setVersion((v) => v + 1),

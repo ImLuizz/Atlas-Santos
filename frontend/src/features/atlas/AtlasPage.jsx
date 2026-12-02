@@ -91,7 +91,8 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
     explorer && account.team
       ? "/api/v1/photos" + queryTeam(account.team, day ? Number(day) - 4 : "")
       : null,
-    onSessionExpired
+    onSessionExpired,
+    true
   );
   const visible = gallery.data?.filter((p) => !theme || p.theme_id === theme);
   const id = window.location.pathname.split("/").filter(Boolean).at(-1);
@@ -284,7 +285,15 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
             </div>
           </>
         )}
-        {view === "map" && <ExplorerMap photos={visible || []} resource={gallery} />}
+        {view === "map" && (
+          <ExplorerMap
+            team={account.team}
+            day={day}
+            onSessionExpired={onSessionExpired}
+            photos={visible || []}
+            resource={gallery}
+          />
+        )}
         {view === "teams" && (
           <TeamDirectory account={account} onSessionExpired={onSessionExpired} />
         )}

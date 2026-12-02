@@ -35,7 +35,7 @@ O Compose prepara quatro contas no banco de desenvolvimento. Abra a [tela de ace
 | `caio@atlas.test` | Servidor participante | Orla |
 | `admin@atlas.test` | Administração | Coordenação geral |
 
-Para conferir o fluxo, entre como Ana e envie uma fotografia em **Minhas fotos**. Com a conta de Marina, abra **Gestão do grupo → Curadoria**, revise o registro e consulte a **Galeria**. Em **Percurso**, selecione o dia para conferir as fotografias com localização autorizada. Em **Administração**, a coordenação pode ajustar cotas, moderar registros e conferir um lote do IF-Arbitra. A confirmação do lote e a aprovação persistente de percursos aguardam integração.
+Para conferir o fluxo, entre como Ana e envie uma fotografia em **Minhas fotos**. Com a conta de Marina, abra **Gestão do grupo → Curadoria**, revise o registro e consulte a **Galeria**. Em **Percurso**, selecione o dia para conferir as fotografias com localização autorizada. Em **Administração**, a coordenação pode ajustar cotas, moderar registros e conferir um lote do IF-Arbitra. A confirmação do lote aguarda integração. A capitania pode aprovar os trechos do dia. Ao consultar ou exportar o atlas, o sistema confere a sequência, os horários e as coordenadas das fotos autorizadas. Se mudarem, substitui a versão anterior pela sequência estimada atual até uma nova aprovação.
 
 A API verifica a senha e envia um cookie HttpOnly. O banco guarda o hash do token, a validade e a revogação da sessão. A capitania é uma função vinculada à equipe. Estudantes e servidores podem ter a função de participante.
 

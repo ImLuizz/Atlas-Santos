@@ -26,7 +26,11 @@ function json(status, value) {
 
 function stubApi(sessionRequest) {
   const request = vi.fn((path, ...rest) => {
-    if (path === "/api/v1/themes" || path.startsWith("/api/v1/photos?"))
+    if (
+      path.startsWith("/api/v1/routes?") ||
+      path === "/api/v1/themes" ||
+      path.startsWith("/api/v1/photos?")
+    )
       return Promise.resolve(json(200, []));
     return sessionRequest(path, ...rest);
   });
