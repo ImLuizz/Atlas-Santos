@@ -1,9 +1,15 @@
 import React, { useEffect, useRef, useState } from "react";
 import logo from "../../assets/atlas-santos.png";
 import AtlasFilters from "./AtlasFilters";
-import PhotoWorkspace from "../photos/PhotoWorkspace";
-import SantosMap from "./SantosMap";
-import { profileLabel, TeamMembers } from "./TeamMembers";
+import PhotoWorkspace, { Gallery } from "../photos/PhotoWorkspace";
+import Percurso, { ExplorerMap } from "./Percurso";
+import Descriptions from "../photos/Descriptions";
+import Exports from "../exports/Exports";
+import Admin from "../admin/Admin";
+import { PhotoDetail, GroupDetail, TeamDirectory } from "../photos/Details";
+import { useResource, queryTeam } from "./Screen";
+import "./screens.css";
+import { profileLabel } from "./TeamMembers";
 import "./atlas.css";
 import "./navigation.css";
 import { atlasPaths, atlasView } from "./paths";
@@ -76,8 +82,19 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
   const profileButton = useRef(null);
   const profileMenu = useRef(null);
   const captain = account.role === "capitao";
-  const explorer = ["map", "gallery", "teams"].includes(view);
+  const explorer = ["map", "gallery"].includes(view);
 
+  const admin = account.role === "administracao";
+  const management = ["review", "route", "descriptions"].includes(view);
+  const themes = useResource(explorer ? "/api/v1/themes" : null, onSessionExpired);
+  const gallery = useResource(
+    explorer && account.team
+      ? "/api/v1/photos" + queryTeam(account.team, day ? Number(day) - 4 : "")
+      : null,
+    onSessionExpired
+  );
+  const visible = gallery.data?.filter((p) => !theme || p.theme_id === theme);
+  const id = window.location.pathname.split("/").filter(Boolean).at(-1);
   function closeDrawer() {
     setMenuOpen(false);
     setProfileOpen(false);
@@ -173,10 +190,17 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
           <Icon name="close" />
         </button>
         <nav aria-label="Principal">
-          {link("map", "Atlas da equipe", "map", explorer)}
-          {link("dashboard", "Meu painel", "image")}
-          {link("mine", "Minhas fotos", "upload")}
-          {captain && link("review", "Gestão do grupo", "users")}
+          {account.team &&
+            link(
+              "map",
+              "Atlas da equipe",
+              "map",
+              explorer || ["teams", "groupDetail", "photoDetail"].includes(view)
+            )}
+          {account.team && link("dashboard", "Meu painel", "image")}
+          {account.team && link("mine", "Minhas fotos", "upload")}
+          {captain && link("review", "Gestão do grupo", "users", management)}
+          {admin && link("admin", "Administração", "users")}
         </nav>
         <div className="profile-menu" ref={profileMenu}>
           <button
@@ -192,7 +216,7 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
             <div>
               <strong>{account.name}</strong>
               <span>
-                {profileLabel(account)} · {account.team.name}
+                {profileLabel(account)} · {account.team?.name || "Coordenação"}
               </span>
             </div>
             <Icon name="arrow" size={16} />
@@ -213,30 +237,33 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
       <main className="atlas-main" inert={menuOpen ? "" : undefined}>
         <div className="scope-bar">
           <span>Equipe</span>
-          <strong>{account.team.name}</strong>
+          <strong>{account.team?.name || "Coordenação"}</strong>
           <i>/</i>
           <span>Atlas</span>
-          <strong>{account.team.atlas_name}</strong>
+          <strong>{account.team?.atlas_name || "Atlas Santos"}</strong>
         </div>
         {explorer && (
           <>
             <header className="atlas-heading">
               <div>
                 <p className="atlas-eyebrow">Atlas da equipe</p>
-                <h1>{account.team.atlas_name}</h1>
+                <h1>{account.team?.atlas_name || "Atlas Santos"}</h1>
                 <p>Percursos do estudo do meio em Santos.</p>
               </div>
-              <button className="atlas-export" disabled>
+              <a className="atlas-export" href="/painel/exportacoes">
                 <Icon name="download" />
                 Exportar
-              </button>
+              </a>
             </header>
             <div className="atlas-stats">
               <span>
                 <strong>1</strong> equipe
               </span>
               <span>
-                <strong>{account.team.name}</strong> equipe responsável
+                <strong>{visible?.length ?? "—"}</strong> registros no filtro
+              </span>
+              <span>
+                <strong>{account.team?.name || "Coordenação"}</strong> equipe responsável
               </span>
             </div>
             <div className="atlas-toolbar">
@@ -249,6 +276,7 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
                 <AtlasFilters
                   day={day}
                   theme={theme}
+                  themes={themes.data || []}
                   onDayChange={setDay}
                   onThemeChange={setTheme}
                 />
@@ -256,16 +284,20 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
             </div>
           </>
         )}
-        {view === "map" && <SantosMap />}
-        {view === "teams" &&
-          (captain ? (
-            <TeamMembers team={account.team} onSessionExpired={onSessionExpired} />
-          ) : (
-            <section className="atlas-members">
-              <h2>{account.team.name}</h2>
-              <p>{account.team.atlas_name}</p>
-            </section>
-          ))}
+        {view === "map" && <ExplorerMap photos={visible || []} resource={gallery} />}
+        {view === "teams" && (
+          <TeamDirectory account={account} onSessionExpired={onSessionExpired} />
+        )}
+        {view === "groupDetail" && (
+          <GroupDetail account={account} id={id} onSessionExpired={onSessionExpired} />
+        )}
+        {view === "photoDetail" && (
+          <PhotoDetail account={account} id={id} onSessionExpired={onSessionExpired} />
+        )}
+        {view === "admin" && admin && <Admin onSessionExpired={onSessionExpired} />}
+        {view === "exports" && (
+          <Exports team={account.team} onSessionExpired={onSessionExpired} />
+        )}
         {view === "dashboard" && (
           <Dashboard
             account={account}
@@ -274,25 +306,30 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
             reviewLink={captain && link("review", "Abrir fila")}
           />
         )}
-        {view === "review" && captain && (
+        {management && captain && (
           <nav className="area-tabs" aria-label="Gestão do grupo">
             <div>
               {link("review", "Curadoria")}
-              <button disabled>Percurso</button>
-              <button disabled>Descrições por IA</button>
+              {link("route", "Percurso")}
+              {link("descriptions", "Descrições por IA")}
             </div>
-            <button className="area-export" disabled>
+            <a className="area-export" href="/painel/exportacoes">
               Exportar
-            </button>
+            </a>
           </nav>
         )}
-        {(["gallery", "mine"].includes(view) || (view === "review" && captain)) && (
+        {view === "route" && captain && (
+          <Percurso team={account.team} onSessionExpired={onSessionExpired} />
+        )}
+        {view === "descriptions" && captain && (
+          <Descriptions team={account.team} onSessionExpired={onSessionExpired} />
+        )}
+        {view === "gallery" && <Gallery resource={gallery} photos={visible || []} />}
+        {(view === "mine" || (view === "review" && captain)) && (
           <PhotoWorkspace
             key={view}
             view={view}
             account={account}
-            day={day}
-            theme={theme}
             onSessionExpired={onSessionExpired}
           />
         )}

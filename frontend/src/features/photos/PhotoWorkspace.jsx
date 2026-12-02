@@ -1,11 +1,13 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { apiFetch } from "../../lib/api-client";
 import "./photos.css";
+import Review from "./Review";
+import { photoPath, photoTitle, photoImage, Loaded } from "../atlas/Screen";
 
 const base = "/api/v1/photos";
 const titles = {
-  mine: "Minhas fotos",
-  review: "Curadoria",
+  mine: "Minhas fotografias",
+  review: "Revisão editorial",
   gallery: "Galeria da equipe",
 };
 const states = { pending: "Em revisão", approved: "Publicada", rejected: "Devolvida" };
@@ -22,7 +24,16 @@ function DayOptions() {
   ));
 }
 
-function UploadForm({ themes, onSubmit, onCancel, busy }) {
+function UploadForm({ themes, onSubmit, onCancel, busy, error }) {
+  const dialog = useRef(null);
+  useEffect(() => {
+    const el = dialog.current;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  const [location, setLocation] = useState(false),
+    [manual, setManual] = useState(false),
+    [selectedTheme, setTheme] = useState("");
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState("");
   useEffect(() => {
@@ -35,79 +46,141 @@ function UploadForm({ themes, onSubmit, onCancel, busy }) {
     return () => URL.revokeObjectURL(url);
   }, [file]);
   return (
-    <form
-      className="photo-upload"
-      onSubmit={(e) => {
+    <dialog
+      ref={dialog}
+      aria-labelledby="upload-heading"
+      onCancel={(e) => {
         e.preventDefault();
-        const data = new FormData(e.currentTarget);
-        for (const [key, value] of Array.from(data.entries()))
-          if (value === "") data.delete(key);
-        onSubmit(data);
+        if (!busy) onCancel();
       }}
     >
-      <h2>Enviar fotografia</h2>
-      <fieldset disabled={busy}>
-        <label>
-          Fotografia{" "}
-          <input
-            type="file"
-            name="file"
-            required
-            accept="image/jpeg,image/png,image/webp"
-            onChange={(e) => setFile(e.target.files[0])}
-          />
-        </label>
-        {preview && (
-          <img
-            className="upload-preview"
-            src={preview}
-            alt="Prévia da fotografia selecionada"
-          />
-        )}
-        <label>
-          Dia da viagem
-          <select name="travel_day" required defaultValue="">
-            <option value="">Selecione o dia</option>
-            <DayOptions />
-          </select>
-        </label>
-        <label>
-          Legenda
-          <input name="caption" maxLength={500} />
-        </label>
-        {themes.length > 0 && (
+      <form
+        className="photo-upload"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const data = new FormData(e.currentTarget);
+          for (const [key, value] of Array.from(data.entries()))
+            if (value === "") data.delete(key);
+          onSubmit(data);
+        }}
+      >
+        <h2 id="upload-heading">Enviar fotografias</h2>
+        {error && <p role="alert">{error}</p>}
+        <fieldset disabled={busy}>
           <label>
-            Tema
-            <select name="theme_id">
-              <option value="">Sem tema</option>
-              {themes.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.title}
-                </option>
-              ))}
+            Selecionar fotografia · JPG, PNG ou WebP{" "}
+            <input
+              type="file"
+              name="file"
+              required
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(e) => setFile(e.target.files[0])}
+            />
+          </label>
+          {preview && (
+            <img
+              className="upload-preview"
+              src={preview}
+              alt="Prévia da fotografia selecionada"
+            />
+          )}
+          <label>
+            Dia da viagem
+            <select name="travel_day" required defaultValue="">
+              <option value="">Selecione o dia</option>
+              <DayOptions />
             </select>
           </label>
-        )}
-        <label>
-          Reflexão (opcional)
-          <textarea name="reflection" rows={3} maxLength={5000} />
-        </label>
-        <label className="photo-check">
-          <input name="location_authorized" type="checkbox" value="true" /> Autorizar o
-          uso da localização da foto no mapa e nos percursos
-        </label>
-        <div className="photo-actions">
-          <button className="primary">{busy ? "Enviando…" : "Enviar fotografia"}</button>
-          <button type="button" onClick={onCancel}>
-            Cancelar
-          </button>
-        </div>
-      </fieldset>
-    </form>
+          <label>
+            Legenda
+            <input name="caption" maxLength={500} />
+          </label>
+          {themes.length > 0 && (
+            <label>
+              Tema
+              <select
+                name="theme_id"
+                value={selectedTheme}
+                onChange={(e) => setTheme(e.target.value)}
+              >
+                <option value="">Sem tema</option>
+                {themes.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label>
+            Olhares sobre Santos · reflexão opcional
+            <small>
+              {themes.find((t) => t.id === selectedTheme)?.question ||
+                "O que este lugar fez você perceber?"}
+            </small>
+            <textarea name="reflection" rows={3} maxLength={5000} />
+          </label>
+          <label className="photo-check">
+            <input
+              name="location_authorized"
+              type="checkbox"
+              value="true"
+              checked={location}
+              onChange={(e) => setLocation(e.target.checked)}
+            />{" "}
+            Autorizar o uso da localização da foto no mapa e nos percursos
+          </label>
+          {location && (
+            <label className="photo-check">
+              <input
+                type="checkbox"
+                checked={manual}
+                onChange={(e) => setManual(e.target.checked)}
+              />
+              Informar coordenadas manualmente
+            </label>
+          )}
+          {location && manual && (
+            <>
+              <label>
+                Latitude
+                <input
+                  name="latitude"
+                  type="number"
+                  min="-90"
+                  max="90"
+                  step="any"
+                  required
+                />
+              </label>
+              <label>
+                Longitude
+                <input
+                  name="longitude"
+                  type="number"
+                  min="-180"
+                  max="180"
+                  step="any"
+                  required
+                />
+              </label>
+            </>
+          )}
+          <div className="photo-actions">
+            <button className="primary">
+              {busy ? "Enviando…" : "Enviar fotografia"}
+            </button>
+            <button type="button" onClick={onCancel}>
+              Cancelar
+            </button>
+          </div>
+        </fieldset>
+      </form>
+    </dialog>
   );
 }
 
-export default function PhotoWorkspace({ view, account, day, theme, onSessionExpired }) {
+export default function PhotoWorkspace({ view, account, onSessionExpired }) {
   const [photos, setPhotos] = useState(null);
   const [themes, setThemes] = useState([]);
   const [upload, setUpload] = useState(false);
@@ -116,15 +189,7 @@ export default function PhotoWorkspace({ view, account, day, theme, onSessionExp
   const [loadError, setLoadError] = useState(false);
   const [notice, setNotice] = useState("");
   const [retry, setRetry] = useState(0);
-  const endpoint =
-    view === "mine"
-      ? base + "/mine"
-      : view === "review"
-        ? base + "/curation/queue"
-        : base +
-          "?team_id=" +
-          encodeURIComponent(account.team.id) +
-          (day ? "&travel_day=" + (Number(day) - 4) : "");
+  const endpoint = view === "mine" ? base + "/mine" : base + "/curation/queue";
   useEffect(() => {
     const controller = new AbortController();
     const options = { signal: controller.signal };
@@ -186,42 +251,38 @@ export default function PhotoWorkspace({ view, account, day, theme, onSessionExp
     }
   }
 
-  const visible =
-    view === "gallery" && theme
-      ? photos?.filter((p) =>
-          themes.some((t) => t.id === p.theme_id && t.title === theme)
-        )
-      : photos;
   return (
     <section className="photo-work">
-      {view !== "gallery" && (
-        <header className="atlas-heading">
-          <div>
-            <p className="atlas-eyebrow">{account.team.name}</p>
-            <h1>{titles[view]}</h1>
-          </div>
-          {view === "mine" && photos && !upload && (
-            <button
-              className="primary"
-              disabled={photos.length >= account.photo_quota}
-              onClick={() => {
-                setUpload(true);
-                setNotice("");
-                setError("");
-              }}
-            >
-              Enviar foto
-            </button>
-          )}
-        </header>
-      )}
+      <header className="atlas-heading">
+        <div>
+          <p className="atlas-eyebrow">
+            {view === "review"
+              ? "Curadoria · " + account.team.name
+              : "Área do participante"}
+          </p>
+          <h1>{titles[view]}</h1>
+        </div>
+        {view === "mine" && photos && !upload && (
+          <button
+            className="primary"
+            disabled={photos.length >= account.photo_quota}
+            onClick={() => {
+              setUpload(true);
+              setNotice("");
+              setError("");
+            }}
+          >
+            Enviar fotografias
+          </button>
+        )}
+      </header>
       {view === "mine" && photos && (
         <p className="photo-count">
           {photos.length} de {account.photo_quota} fotografias enviadas
         </p>
       )}
       {notice && <p role="status">{notice}</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && !upload && <p role="alert">{error}</p>}
       {loadError ? (
         <div role="alert">
           Não foi possível carregar as fotografias.{" "}
@@ -232,6 +293,7 @@ export default function PhotoWorkspace({ view, account, day, theme, onSessionExp
       ) : upload ? (
         <UploadForm
           themes={themes}
+          error={error}
           busy={busy}
           onCancel={() => {
             setUpload(false);
@@ -239,11 +301,13 @@ export default function PhotoWorkspace({ view, account, day, theme, onSessionExp
           }}
           onSubmit={(data) => submit(base, data)}
         />
-      ) : visible.length === 0 ? (
+      ) : view === "review" ? (
+        <Review photos={photos} submit={submit} busy={busy} />
+      ) : photos.length === 0 ? (
         <p className="photo-empty">{empty[view]}</p>
       ) : (
-        <div className={view === "review" ? "review-list" : "photo-grid"}>
-          {visible.map((p) => (
+        <div className="table-list own-photos">
+          {photos.map((p) => (
             <article className="photo-card" key={p.id}>
               <img
                 loading="lazy"
@@ -252,7 +316,9 @@ export default function PhotoWorkspace({ view, account, day, theme, onSessionExp
               />
               <div className="photo-copy">
                 <span className={"photo-status " + p.status}>{states[p.status]}</span>
-                <h2>{p.caption || "Fotografia sem legenda"}</h2>
+                <h2>
+                  <a href={photoPath(p)}>{p.caption || "Fotografia sem legenda"}</a>
+                </h2>
                 {p.travel_day && <small>{p.travel_day + 4} de outubro de 2026</small>}
                 {p.reflection && <p>{p.reflection}</p>}
                 {view === "mine" && p.rejection_reason && (
@@ -260,32 +326,10 @@ export default function PhotoWorkspace({ view, account, day, theme, onSessionExp
                     <strong>Justificativa:</strong> {p.rejection_reason}
                   </p>
                 )}
-                {view === "review" && (
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const reason = new FormData(e.currentTarget).get("reason").trim();
-                      if (reason)
-                        submit(base + "/" + p.id + "/reject", JSON.stringify({ reason }));
-                      else setError("Informe a justificativa da devolução.");
-                    }}
-                  >
-                    <label>
-                      Justificativa para devolver
-                      <textarea name="reason" required maxLength={2000} />
-                    </label>
-                    <div className="photo-actions">
-                      <button
-                        type="button"
-                        className="primary"
-                        disabled={busy}
-                        onClick={() => submit(base + "/" + p.id + "/approve")}
-                      >
-                        Aprovar
-                      </button>
-                      <button disabled={busy}>Devolver</button>
-                    </div>
-                  </form>
+                {view === "mine" && (
+                  <a className="back" href={photoPath(p)}>
+                    Editar dados e reflexão →
+                  </a>
                 )}
               </div>
             </article>
@@ -293,5 +337,32 @@ export default function PhotoWorkspace({ view, account, day, theme, onSessionExp
         </div>
       )}
     </section>
+  );
+}
+
+export function Gallery({ resource, photos }) {
+  return (
+    <Loaded resource={resource}>
+      {() =>
+        photos.length ? (
+          <div className="photo-grid">
+            {photos.map((p) => (
+              <article className="photo-card" key={p.id}>
+                <a href={photoPath(p)}>
+                  <img loading="lazy" src={photoImage(p)} alt={photoTitle(p)} />
+                  <div className="photo-copy">
+                    <h2>{photoTitle(p)}</h2>
+                    {p.travel_day && <small>{p.travel_day + 4} de outubro</small>}
+                    {p.reflection && <blockquote>{p.reflection}</blockquote>}
+                  </div>
+                </a>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <p className="photo-empty">{empty.gallery}</p>
+        )
+      }
+    </Loaded>
   );
 }

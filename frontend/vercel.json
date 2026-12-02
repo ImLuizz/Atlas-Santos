@@ -27,6 +27,18 @@
     {
       "source": "/painel/:path*",
       "destination": "/index.html"
+    },
+    {
+      "source": "/grupos/:id",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/fotos/:id",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/index.html"
     }
   ]
 }

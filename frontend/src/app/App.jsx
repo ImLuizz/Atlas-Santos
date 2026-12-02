@@ -3,7 +3,7 @@ import LoginPage from "../features/auth/LoginPage";
 import LandingPage from "../features/landing/LandingPage";
 import { apiFetch } from "../lib/api-client";
 
-import { atlasView } from "../features/atlas/paths";
+import { atlasView, canOpen } from "../features/atlas/paths";
 
 const AtlasPage = lazy(() => import("../features/atlas/AtlasPage"));
 
@@ -28,8 +28,12 @@ function Access() {
     setStatus("ready");
     setError("");
     const requested = atlasView(window.location.pathname);
-    if (!user || !requested || (requested === "review" && user.role !== "capitao")) {
-      window.history.replaceState(null, "", user ? "/mapa" : "/login");
+    if (!user || !requested || !canOpen(requested, user)) {
+      window.history.replaceState(
+        null,
+        "",
+        user ? (user.role === "administracao" ? "/admin" : "/mapa") : "/login"
+      );
     }
   }
 
@@ -96,7 +100,7 @@ function Access() {
   return (
     <Suspense fallback={<p role="status">Abrindo o atlas…</p>}>
       {error && <p role="alert">{error}</p>}
-      {account.team ? (
+      {account.team || account.role === "administracao" ? (
         <AtlasPage
           account={account}
           onLogout={leave}

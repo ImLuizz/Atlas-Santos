@@ -5,10 +5,23 @@ export const atlasPaths = {
   dashboard: "/painel",
   mine: "/painel/minhas-fotos",
   review: "/painel/curadoria",
+  route: "/painel/rota",
+  descriptions: "/painel/descricoes",
+  exports: "/painel/exportacoes",
+  admin: "/admin",
 };
-
 export function atlasView(path) {
-  return Object.keys(atlasPaths).find(
-    (view) => atlasPaths[view] === path.replace(/\/$/, "")
-  );
+  const clean = path.replace(/\/$/, "");
+  if (/^\/grupos\/[^/]+$/.test(clean)) return "groupDetail";
+  if (/^\/fotos\/[^/]+$/.test(clean)) return "photoDetail";
+  if (clean === "/painel/gestao") return "review";
+  if (clean === "/painel/narrador") return "descriptions";
+  return Object.keys(atlasPaths).find((view) => atlasPaths[view] === clean);
+}
+export function canOpen(view, user) {
+  if (view === "admin") return user.role === "administracao";
+  if (view === "photoDetail" && user.role === "administracao") return true;
+  if (!user.team) return false;
+  if (["route", "descriptions", "review"].includes(view)) return user.role === "capitao";
+  return Boolean(view);
 }

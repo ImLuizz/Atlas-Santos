@@ -1,0 +1,783 @@
+.team-atlas .group-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+.team-atlas .group-card {
+  position: relative;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-top: 5px solid var(--group);
+  border-radius: 12px;
+  padding: 26px;
+  min-height: 250px;
+  transition: 0.2s;
+}
+.team-atlas .group-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow);
+}
+.team-atlas .group-card > span {
+  font-size: 9px;
+  color: var(--group);
+  letter-spacing: 0.12em;
+  font-weight: 700;
+}
+.team-atlas .group-card h2 {
+  font-family: "Manrope";
+  font-size: 24px;
+  margin: 28px 0 10px;
+}
+.team-atlas .group-card p {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.team-atlas .group-card strong {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  position: absolute;
+  bottom: 24px;
+  font-size: 11px;
+  color: var(--group);
+}
+.team-atlas .back {
+  display: inline-block;
+  font-size: 11px;
+  color: var(--green);
+  margin-bottom: 20px;
+}
+.team-atlas .photo-detail {
+  display: grid;
+  grid-template-columns: 1.35fr 0.65fr;
+  gap: 35px;
+  align-items: start;
+}
+.team-atlas .photo-detail > .back {
+  grid-column: 1/-1;
+}
+.team-atlas .photo-detail > img {
+  width: 100%;
+  max-height: 620px;
+  object-fit: cover;
+  border-radius: 14px;
+}
+.team-atlas .photo-detail h1 {
+  font-family: "Manrope";
+  font-size: 34px;
+}
+.team-atlas .photo-detail .caption {
+  font-family: Georgia, serif;
+  font-size: 17px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.team-atlas .photo-detail dl {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+  font-size: 11px;
+}
+.team-atlas .photo-detail dt {
+  color: var(--muted);
+  margin: 5px;
+}
+.team-atlas .photo-detail dd {
+  margin: 5px;
+}
+.team-atlas .table-list {
+  margin-top: 20px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0 20px;
+}
+.team-atlas .table-list article {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+}
+.team-atlas .table-list article:last-child {
+  border: 0;
+}
+.team-atlas .table-list img {
+  width: 65px;
+  height: 52px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.team-atlas .table-list article > div:nth-child(2) {
+  flex: 1;
+}
+.team-atlas .table-list strong,
+.team-atlas .table-list span,
+.team-atlas .table-list em {
+  display: block;
+}
+.team-atlas .table-list strong {
+  font-size: 12px;
+}
+.team-atlas .table-list span {
+  font-size: 9px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.team-atlas .table-list em {
+  font-size: 9px;
+  color: var(--danger);
+  font-style: normal;
+  margin-top: 4px;
+}
+.team-atlas .form-card label {
+  display: block;
+  font-size: 10px;
+  color: var(--muted);
+  margin: 13px 0;
+}
+.team-atlas .form-card input,
+.team-atlas .form-card select,
+.team-atlas .form-card textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 10px;
+  background: #fff;
+  color: var(--ink);
+  margin-top: 6px;
+}
+.team-atlas .dropzone {
+  position: relative;
+  border: 1px dashed #9db3af !important;
+  background: #f1f5f2;
+  border-radius: 10px;
+  padding: 24px !important;
+  display: grid !important;
+  place-items: center;
+  color: var(--green) !important;
+}
+.team-atlas .dropzone input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.team-atlas .dropzone strong,
+.team-atlas .dropzone span {
+  display: block;
+}
+.team-atlas .dropzone span {
+  font-size: 9px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.team-atlas .field-note {
+  font-size: 10px;
+  color: var(--muted);
+}
+.team-atlas .export-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+.team-atlas .form-card,
+.team-atlas .export-preview {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 25px;
+}
+.team-atlas .form-card h2,
+.team-atlas .export-preview h2 {
+  font-family: "Manrope";
+  font-size: 20px;
+  margin-top: 0;
+}
+.team-atlas .form-card textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+.team-atlas .checkline {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+}
+.team-atlas .checkline input {
+  width: auto;
+  margin: 0;
+}
+.team-atlas .export-preview > span {
+  font-size: 9px;
+  color: var(--green);
+  letter-spacing: 0.14em;
+  font-weight: 700;
+}
+.team-atlas .export-preview > p {
+  font-size: 11px;
+  color: var(--muted);
+}
+.team-atlas .export-preview > div {
+  border-top: 1px solid var(--line);
+  padding: 11px 0;
+}
+.team-atlas .export-preview strong,
+.team-atlas .export-preview small {
+  display: block;
+}
+.team-atlas .export-preview strong {
+  font-size: 11px;
+}
+.team-atlas .export-preview small {
+  font-size: 9px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.team-atlas .admin-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.team-atlas .admin-stats div {
+  background: #fff;
+  border: 1px solid var(--line);
+  padding: 20px;
+  border-radius: 10px;
+}
+.team-atlas .admin-stats strong,
+.team-atlas .admin-stats span {
+  display: block;
+}
+.team-atlas .admin-stats strong {
+  font-family: "Manrope";
+  font-size: 25px;
+}
+.team-atlas .admin-stats span {
+  font-size: 9px;
+  color: var(--muted);
+}
+.team-atlas .admin-table {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.team-atlas .admin-row {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 0.6fr 0.5fr;
+  align-items: center;
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+}
+.team-atlas .admin-row.head {
+  border: 0;
+  background: #f0f2ed;
+  color: var(--muted);
+  font-size: 9px;
+}
+.team-atlas .admin-row strong,
+.team-atlas .admin-row small,
+.team-atlas .admin-row em {
+  display: block;
+}
+.team-atlas .admin-row small {
+  font-size: 8px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.team-atlas .admin-row em {
+  font-size: 8px;
+  color: var(--danger);
+  font-style: normal;
+}
+.team-atlas .admin-row input {
+  width: 70px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 7px;
+}
+@media (max-width: 1000px) {
+  .team-atlas .group-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .team-atlas .photo-detail {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 760px) {
+  .team-atlas .group-grid,
+  .team-atlas .export-layout {
+    grid-template-columns: 1fr;
+  }
+  .team-atlas .photo-detail h1 {
+    font-size: 28px;
+  }
+  .team-atlas .table-list {
+    padding: 0 12px;
+  }
+  .team-atlas .table-list article {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .team-atlas .table-list article > div:nth-child(2) {
+    min-width: calc(100% - 95px);
+  }
+  .team-atlas .table-list .state {
+    margin-left: 80px;
+  }
+  .team-atlas .admin-row {
+    grid-template-columns: 1.4fr 0.7fr 0.5fr;
+  }
+  .team-atlas .admin-row > span:nth-child(2) {
+    display: none;
+  }
+  .team-atlas .admin-row.head > span:nth-child(2) {
+    display: none;
+  }
+  .team-atlas .admin-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.team-atlas .route-workflow {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.team-atlas .route-workflow label {
+  font-size: 10px;
+  color: var(--muted);
+}
+.team-atlas .route-workflow select {
+  display: block;
+  margin-top: 5px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 9px;
+  background: #fff;
+}
+.team-atlas .route-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.team-atlas .import-card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 24px;
+}
+.team-atlas .import-steps {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.team-atlas .import-steps span {
+  background: #eef0ed;
+  color: var(--muted);
+  padding: 7px 10px;
+  border-radius: 20px;
+  font-size: 9px;
+}
+.team-atlas .import-steps span.active {
+  background: var(--ink);
+  color: #fff;
+}
+.team-atlas .import-summary {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  font-size: 11px;
+}
+.team-atlas .import-summary dt {
+  color: var(--muted);
+  padding: 7px;
+}
+.team-atlas .import-summary dd {
+  margin: 0;
+  padding: 7px;
+  font-weight: 600;
+}
+@media (max-width: 760px) {
+  .team-atlas .route-workflow {
+    display: block;
+  }
+  .team-atlas .route-actions {
+    margin-top: 10px;
+  }
+  .team-atlas .route-actions .btn {
+    width: 100%;
+  }
+  .team-atlas .import-steps {
+    overflow-x: auto;
+  }
+}
+
+.team-atlas .review-card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 25px;
+}
+.team-atlas .review-layout {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 16px;
+}
+.team-atlas .review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.team-atlas .review-list button {
+  border: 1px solid var(--line);
+  background: #fff;
+  padding: 9px;
+  display: flex;
+  text-align: left;
+  gap: 10px;
+  border-radius: 9px;
+  color: var(--ink);
+}
+.team-atlas .review-list button.active {
+  border-color: var(--green);
+  box-shadow: 0 0 0 1px var(--green);
+}
+.team-atlas .review-list img {
+  width: 65px;
+  height: 65px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.team-atlas .review-list span > * {
+  display: block;
+}
+.team-atlas .review-list strong {
+  font-size: 11px;
+  margin-top: 3px;
+}
+.team-atlas .review-list small {
+  font-size: 9px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.team-atlas .review-list em {
+  font-size: 8px;
+  color: var(--orange);
+  font-style: normal;
+  margin-top: 7px;
+}
+.team-atlas .review-card {
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  overflow: hidden;
+}
+.team-atlas .review-photo {
+  width: 100%;
+  height: 100%;
+  min-height: 500px;
+  object-fit: cover;
+}
+.team-atlas .review-body {
+  padding: 28px;
+}
+.team-atlas .review-body h2 {
+  font-family: "Manrope";
+  font-size: 25px;
+  margin: 16px 0 20px;
+}
+.team-atlas .review-body label {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+  margin-top: 19px;
+}
+.team-atlas .review-body textarea {
+  width: 100%;
+  min-height: 80px;
+  resize: none;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 10px;
+  margin-top: 7px;
+  color: var(--ink);
+}
+.team-atlas .review-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 17px;
+}
+@media (max-width: 1000px) {
+  .team-atlas .review-card {
+    grid-template-columns: 1fr;
+  }
+  .team-atlas .review-photo {
+    min-height: 280px;
+    height: 280px;
+  }
+}
+@media (max-width: 760px) {
+  .team-atlas .review-layout {
+    grid-template-columns: 1fr;
+  }
+  .team-atlas .review-list {
+    flex-direction: row;
+    overflow: auto;
+  }
+  .team-atlas .review-list button {
+    min-width: 240px;
+  }
+  .team-atlas .review-card {
+    grid-template-columns: 1fr;
+  }
+  .team-atlas .review-photo {
+    min-height: 260px;
+    height: 260px;
+  }
+  .team-atlas .review-actions {
+    flex-direction: column;
+  }
+  .team-atlas .review-actions .btn {
+    width: 100%;
+  }
+}
+.team-atlas .review-list .state {
+  margin-top: 8px;
+}
+.team-atlas .review-body > p {
+  font-family: Georgia, serif;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.team-atlas .review-actions.wrap {
+  flex-wrap: wrap;
+}
+.team-atlas .review-body h3 {
+  font-size: 11px;
+  margin-top: 25px;
+  border-top: 1px solid var(--line);
+  padding-top: 17px;
+}
+@media (max-width: 1000px) {
+  .team-atlas .review-layout {
+    grid-template-columns: 240px 1fr;
+  }
+}
+@media (max-width: 760px) {
+  .team-atlas .review-layout {
+    grid-template-columns: 1fr;
+  }
+  .team-atlas .review-list {
+    display: flex;
+    flex-direction: row;
+    overflow: auto;
+  }
+  .team-atlas .review-list button {
+    min-width: 230px;
+  }
+  .team-atlas .review-card {
+    grid-template-columns: 1fr;
+  }
+  .team-atlas .review-photo {
+    height: 260px;
+    min-height: 260px;
+  }
+}
+.team-atlas .review-list .image-missing {
+  width: 65px;
+  height: 65px;
+  min-height: 65px;
+  border-radius: 6px;
+}
+.team-atlas .review-photo.image-missing {
+  min-height: 500px;
+}
+.team-atlas .curation-switch {
+  display: flex;
+  gap: 5px;
+  margin: -10px 0 22px;
+}
+.team-atlas .curation-switch button {
+  border: 0;
+  background: #e9e8e2;
+  color: var(--muted);
+  padding: 8px 14px;
+  border-radius: 7px;
+  font-size: 10px;
+}
+.team-atlas .curation-switch button.active {
+  background: var(--ink);
+  color: #fff;
+}
+@media (max-width: 760px) {
+  .team-atlas .reflection-review .review-actions {
+    flex-direction: column;
+  }
+  .team-atlas .reflection-review .review-actions .btn {
+    width: 100%;
+  }
+}
+
+.team-atlas {
+  --group: var(--green);
+  --shadow: 0 8px 22px #173b4b15;
+}
+.team-atlas
+  .atlas-main
+  :is(
+    .form-card,
+    .route-workflow,
+    .admin-row,
+    .photo-detail,
+    .import-card,
+    .route-actions,
+    .review-body,
+    .table-list
+  )
+  :is(button, select, input:not([type="checkbox"]), textarea),
+.team-atlas .atlas-main > button,
+.team-atlas .atlas-main > label select {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: #fff;
+  color: var(--ink);
+}
+.team-atlas .atlas-main :is(.form-card, .import-card, .admin-row) button:not(:disabled),
+.team-atlas .route-actions button:first-child:not(:disabled) {
+  background: var(--deep);
+  color: white;
+}
+.team-atlas .atlas-main button:disabled {
+  opacity: 0.55;
+}
+.team-atlas .atlas-main :is(button, a, input, select, textarea):focus-visible {
+  outline: 3px solid #438f84;
+  outline-offset: 2px;
+}
+.team-atlas .form-card label:not(.checkline),
+.team-atlas .route-workflow label,
+.team-atlas .atlas-main > label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.team-atlas .form-card {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  min-width: 0;
+}
+.team-atlas .form-card :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+}
+.team-atlas .form-card img,
+.team-atlas .group-card img {
+  width: 100%;
+  max-height: 320px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+.team-atlas .form-card .suggestion {
+  background: var(--sand) !important;
+  color: var(--ink) !important;
+  text-align: left;
+}
+.team-atlas .route-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.team-atlas .table-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding: 8px;
+}
+.team-atlas .own-photos .photo-card {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+.team-atlas .group-card a,
+.team-atlas .back {
+  color: var(--green);
+  font-weight: 650;
+}
+.team-atlas .admin-stats,
+.team-atlas .group-grid,
+.team-atlas .export-layout {
+  margin-top: 18px;
+}
+.team-atlas .admin-row input[type="number"] {
+  width: 5em;
+}
+.team-atlas .photo-detail > div {
+  min-width: 0;
+}
+.team-atlas .photo-detail {
+  overflow-wrap: anywhere;
+}
+.team-atlas .photo-detail h2,
+.team-atlas .review-body h2 {
+  font-weight: 700;
+  margin: 1rem 0 0.35rem;
+}
+.team-atlas .photo-work dialog {
+  margin: auto;
+  border: 0;
+  padding: 0;
+  border-radius: 16px;
+  width: min(92vw, 40rem);
+  max-height: 88dvh;
+  color: var(--ink);
+}
+.team-atlas .photo-work dialog::backdrop {
+  background: #102f3dc2;
+}
+.team-atlas .photo-work dialog .photo-upload {
+  margin: 0;
+}
+.team-atlas .review-list button {
+  width: 100%;
+  text-align: left;
+}
+.team-atlas .review-photo {
+  object-fit: contain;
+}
+.team-atlas .atlas-main > label {
+  margin: 1rem 0;
+}
+@media (max-width: 760px) {
+  .team-atlas .admin-table {
+    overflow-x: auto;
+  }
+  .team-atlas .admin-row {
+    grid-template-columns: 1.5fr 1fr 0.6fr 1fr;
+    min-width: 540px;
+  }
+  .team-atlas .admin-row > span:nth-child(2) {
+    display: block;
+  }
+  .team-atlas .review-layout,
+  .team-atlas .export-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .team-atlas .route-actions {
+    flex-wrap: wrap;
+  }
+  .team-atlas .export-layout > * {
+    min-width: 0;
+  }
+}

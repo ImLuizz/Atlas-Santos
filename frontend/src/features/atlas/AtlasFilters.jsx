@@ -1,13 +1,7 @@
 import React from "react";
 
 const days = [5, 6, 7, 8, 9, 10, 11];
-const themes = [
-  "Memória e ancestralidade",
-  "Cidade e meio ambiente",
-  "Experiências vividas",
-  "Futuros possíveis",
-];
-export default function AtlasFilters({ day, theme, onDayChange, onThemeChange }) {
+export default function AtlasFilters({ themes, day, theme, onDayChange, onThemeChange }) {
   return (
     <div className="atlas-filters">
       <select aria-label="Filtrar por equipe" disabled>
@@ -32,7 +26,9 @@ export default function AtlasFilters({ day, theme, onDayChange, onThemeChange })
       >
         <option value="">Todos os olhares</option>
         {themes.map((t) => (
-          <option key={t}>{t}</option>
+          <option key={t.id} value={t.id}>
+            {t.title}
+          </option>
         ))}
       </select>
     </div>

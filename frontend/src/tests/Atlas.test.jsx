@@ -24,8 +24,17 @@ function json(status, value) {
   return { ok: status === 200, status, json: async () => value };
 }
 
+function stubApi(sessionRequest) {
+  const request = vi.fn((path, ...rest) => {
+    if (path === "/api/v1/themes" || path.startsWith("/api/v1/photos?"))
+      return Promise.resolve(json(200, []));
+    return sessionRequest(path, ...rest);
+  });
+  vi.stubGlobal("fetch", request);
+  return request;
+}
 it("autentica pela API, restaura a sessão e encerra o acesso direto ao mapa", async () => {
-  const request = vi
+  const sessionRequest = vi
     .fn()
     .mockResolvedValueOnce(json(401, {}))
     .mockResolvedValueOnce(json(200, user))
@@ -33,7 +42,7 @@ it("autentica pela API, restaura a sessão e encerra o acesso direto ao mapa", a
     .mockResolvedValueOnce(json(200, [user]))
     .mockResolvedValueOnce(json(200, { ok: true }))
     .mockResolvedValueOnce(json(401, {}));
-  vi.stubGlobal("fetch", request);
+  const request = stubApi(sessionRequest);
   window.history.replaceState(null, "", "/mapa");
   const view = render(<App />);
   await screen.findByRole("heading", { name: "Entrar no Atlas" });
@@ -78,8 +87,7 @@ it("autentica pela API, restaura a sessão e encerra o acesso direto ao mapa", a
 });
 
 it("exibe servidor participante e permite repetir uma saída que falhou", async () => {
-  vi.stubGlobal(
-    "fetch",
+  stubApi(
     vi
       .fn()
       .mockResolvedValueOnce(
@@ -107,8 +115,7 @@ it("exibe servidor participante e permite repetir uma saída que falhou", async 
 });
 
 it("permite repetir a consulta da sessão após falha da API", async () => {
-  vi.stubGlobal(
-    "fetch",
+  stubApi(
     vi
       .fn()
       .mockRejectedValueOnce(new Error("offline"))
