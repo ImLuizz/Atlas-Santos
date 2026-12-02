@@ -5,7 +5,7 @@ from app.db.session import get_db
 from app.modules.auth.dependencies import get_current_user
 from app.modules.auth.models import User
 from app.modules.photos.models import Photo, PhotoStatus
-from app.modules.routes.models import Route
+from app.modules.routes.service import current_routes
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 from PIL import Image, ImageDraw
@@ -30,15 +30,12 @@ async def export_geojson(
         Photo.longitude.is_not(None),
         Photo.location_authorized.is_(True),
     )
-    route_query = select(Route)
     if team_id:
         photo_query = photo_query.where(Photo.team_id == team_id)
-        route_query = route_query.where(Route.team_id == team_id)
     if travel_day:
         photo_query = photo_query.where(Photo.travel_day == travel_day)
-        route_query = route_query.where(Route.travel_day == travel_day)
     photos = (await db.execute(photo_query)).scalars().all()
-    routes = (await db.execute(route_query)).scalars().all()
+    routes = await current_routes(db, team_id, travel_day)
     features = []
     for photo in photos:
         features.append(
@@ -63,7 +60,7 @@ async def export_geojson(
                 "type": "Feature",
                 "geometry": route.geometry,
                 "properties": {
-                    "id": route.id,
+                    "id": f"{route.team_id}-{route.travel_day}",
                     "team_id": route.team_id,
                     "travel_day": route.travel_day,
                     "estimated": True,
@@ -89,7 +86,6 @@ async def export_png(
     db: AsyncSession = Depends(get_db),
     _user: User = Depends(get_current_user),
 ):
-    route_query = select(Route)
     photo_query = select(Photo).where(
         Photo.status == PhotoStatus.APPROVED,
         Photo.latitude.is_not(None),
@@ -97,12 +93,10 @@ async def export_png(
         Photo.location_authorized.is_(True),
     )
     if team_id:
-        route_query = route_query.where(Route.team_id == team_id)
         photo_query = photo_query.where(Photo.team_id == team_id)
     if travel_day:
-        route_query = route_query.where(Route.travel_day == travel_day)
         photo_query = photo_query.where(Photo.travel_day == travel_day)
-    routes = (await db.execute(route_query)).scalars().all()
+    routes = await current_routes(db, team_id, travel_day)
     photos = (await db.execute(photo_query)).scalars().all()
     image = Image.new("RGB", (1200, 800), "white")
     draw = ImageDraw.Draw(image)
@@ -122,9 +116,11 @@ async def export_png(
 
         for route in routes:
             coords = route.geometry.get("coordinates", [])
-            if len(coords) >= 2:
+            for segment in (
+                [coords] if route.geometry["type"] == "LineString" else coords
+            ):
                 draw.line(
-                    [xy(lon, lat) for lon, lat in coords], fill="#2563eb", width=5
+                    [xy(lon, lat) for lon, lat in segment], fill="#2563eb", width=5
                 )
         for lon, lat in all_points:
             x, y = xy(lon, lat)

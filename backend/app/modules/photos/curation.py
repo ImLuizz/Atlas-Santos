@@ -5,6 +5,7 @@ from app.modules.auth.models import User, UserRole
 from app.modules.photos.models import Photo, PhotoStatus
 from app.modules.photos.schemas import CurationDecision, PhotoResponse
 from app.modules.photos.visibility import photo_response
+from app.modules.routes.service import invalidate_changed_day, route_point
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -49,7 +50,9 @@ async def approve_photo(
         raise HTTPException(
             status_code=403, detail="Fotografia pertence a outra equipe."
         )
+    before = route_point(photo)
     photo.status = PhotoStatus.APPROVED
+    await invalidate_changed_day(db, before, photo)
     photo.rejection_reason = None
     db.add(
         AuditLog(
@@ -80,7 +83,9 @@ async def reject_photo(
         raise HTTPException(
             status_code=403, detail="Fotografia pertence a outra equipe."
         )
+    before = route_point(photo)
     photo.status = PhotoStatus.REJECTED
+    await invalidate_changed_day(db, before, photo)
     photo.rejection_reason = payload.reason.strip()
     db.add(
         AuditLog(
@@ -111,7 +116,9 @@ async def withdraw(
     reason = (payload.reason or "").strip()
     if not reason:
         raise HTTPException(status_code=422, detail="Informe o motivo da retirada.")
+    before = route_point(photo)
     photo.status = PhotoStatus.REJECTED
+    await invalidate_changed_day(db, before, photo)
     photo.rejection_reason = reason
     db.add(
         AuditLog(

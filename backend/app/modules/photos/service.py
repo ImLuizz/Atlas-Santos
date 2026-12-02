@@ -9,6 +9,7 @@ from app.modules.photos.exif import exif_gps
 from app.modules.photos.models import Photo, PhotoStatus
 from app.modules.photos.schemas import PhotoEdit
 from app.modules.photos.visibility import photo_response
+from app.modules.routes.service import invalidate_changed_day, route_point
 from fastapi import HTTPException, UploadFile
 from PIL import Image, ImageOps
 from sqlalchemy import func, select
@@ -135,6 +136,7 @@ async def upload_photo(
             details={"status": photo.status.value},
         )
     )
+    await invalidate_changed_day(db, None, photo)
     await db.flush()
     try:
         await photo_storage().put(original_key, content)
@@ -157,12 +159,14 @@ async def edit_photo(photo_id: str, payload: PhotoEdit, db: AsyncSession, user: 
         raise HTTPException(
             status_code=403, detail="Você só pode editar seus próprios registros."
         )
+    before = route_point(photo)
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(photo, field, value)
     photo.status = (
         PhotoStatus.APPROVED if user.role == UserRole.CAPITAO else PhotoStatus.PENDING
     )
     photo.rejection_reason = None
+    await invalidate_changed_day(db, before, photo)
     db.add(
         AuditLog(
             actor_id=user.id,
@@ -190,7 +194,9 @@ async def delete_photo(photo_id: str, db: AsyncSession, user: User):
         await photo_storage().delete_object(photo.derived_key)
         await photo_storage().delete_object(photo.original_key)
         return {"ok": True}
+    before = route_point(photo)
     photo.status = PhotoStatus.REMOVED
+    await invalidate_changed_day(db, before, photo)
     photo.removed_at = datetime.now(UTC)
     db.add(
         AuditLog(
