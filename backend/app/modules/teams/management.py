@@ -1,12 +1,13 @@
 from app.core.security import hash_password
 from app.db.audit import AuditLog
 from app.db.session import get_db
-from app.modules.auth.dependencies import require_roles
+from app.modules.auth.dependencies import active_accounts, require_roles
 from app.modules.auth.models import ParticipantKind, User, UserRole
+from app.modules.photos.models import Photo, PhotoStatus
 from app.modules.teams.models import Team
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter()
@@ -161,3 +162,62 @@ async def set_captain(
         name=team.name,
         atlas_name=team.atlas_name,
     )
+
+
+@router.get("/users")
+async def users(
+    db: AsyncSession = Depends(get_db),
+    _admin: User = Depends(require_roles(UserRole.ADMINISTRACAO)),
+):
+    used = (
+        select(func.count(Photo.id))
+        .where(Photo.owner_id == User.id, Photo.status != PhotoStatus.REMOVED)
+        .correlate(User)
+        .scalar_subquery()
+    )
+    rows = (
+        await db.execute(
+            active_accounts().add_columns(used).order_by(User.name, User.id)
+        )
+    ).all()
+    return [
+        {
+            "id": u.id,
+            "name": u.name,
+            "email": u.email,
+            "role": u.role,
+            "participant_kind": u.participant_kind,
+            "team_id": u.team_id,
+            "photo_quota": u.photo_quota,
+            "used": count,
+        }
+        for u, count in rows
+    ]
+
+
+class QuotaChange(BaseModel):
+    photo_quota: int = Field(ge=1, le=100)
+
+
+@router.patch("/users/{user_id}/quota")
+async def update_quota(
+    user_id: str,
+    payload: QuotaChange,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_roles(UserRole.ADMINISTRACAO)),
+):
+    user = await db.scalar(active_accounts().where(User.id == user_id))
+    if user is None:
+        raise HTTPException(status_code=404, detail="Participante não encontrado.")
+    user.photo_quota = payload.photo_quota
+    db.add(
+        AuditLog(
+            actor_id=admin.id,
+            action="quota_updated",
+            entity_type="user",
+            entity_id=user_id,
+            details={"quota": payload.photo_quota},
+        )
+    )
+    await db.commit()
+    return {"ok": True}

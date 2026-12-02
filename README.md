@@ -24,15 +24,16 @@ Na primeira execução, o Docker baixa as dependências, inicia o PostgreSQL e a
 
 Para abrir o mapa 3D, configure `VITE_MAPBOX_ACCESS_TOKEN` com seu token público do Mapbox em `frontend/.env.local`. Com Docker, execute `docker compose --env-file frontend/.env.local up --build`. Se usar o Vite diretamente, ele lê esse arquivo ao iniciar.
 
-O Compose prepara três contas no banco de desenvolvimento. Abra a [tela de acesso local](http://localhost:5173/login) e use a senha `Santos2026!`.
+O Compose prepara quatro contas no banco de desenvolvimento. Abra a [tela de acesso local](http://localhost:5173/login) e use a senha `Santos2026!`.
 
 | Conta | Vínculo e função | Equipe |
 | --- | --- | --- |
 | `ana@atlas.test` | Estudante participante | Centro |
 | `marina@atlas.test` | Estudante e capitã | Centro |
 | `caio@atlas.test` | Servidor participante | Orla |
+| `admin@atlas.test` | Administração | Coordenação geral |
 
-Para conferir o fluxo, entre como Marina, abra **Gestão do grupo** e confira os integrantes do Centro. Atualize `/mapa` para verificar a sessão. Depois de sair, abra `/mapa` diretamente. A aplicação deve pedir o login novamente. Com Caio, o título muda para **Atlas da equipe Orla**.
+Para conferir o fluxo, entre como Ana e envie uma fotografia em **Minhas fotos**. Com a conta de Marina, abra **Gestão do grupo → Curadoria**, revise o registro e consulte a **Galeria**. Em **Percurso**, selecione o dia para conferir as fotografias com localização autorizada. Em **Administração**, a coordenação pode ajustar cotas, moderar registros e conferir um lote do IF-Arbitra. A confirmação do lote e a aprovação persistente de percursos aguardam integração.
 
 A API verifica a senha e envia um cookie HttpOnly. O banco guarda o hash do token, a validade e a revogação da sessão. A capitania é uma função vinculada à equipe. Estudantes e servidores podem ter a função de participante.
 

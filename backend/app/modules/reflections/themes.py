@@ -3,7 +3,7 @@ from app.db.session import get_db
 from app.modules.auth.dependencies import require_roles
 from app.modules.auth.models import User, UserRole
 from app.modules.reflections.models import Theme
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -63,3 +63,39 @@ async def create_theme(
     return ThemeResponse(
         id=theme.id, title=theme.title, question=theme.question, active=theme.active
     )
+
+
+@router.get("/catalog", response_model=list[ThemeResponse])
+async def catalog(
+    db: AsyncSession = Depends(get_db),
+    _admin: User = Depends(require_roles(UserRole.ADMINISTRACAO)),
+):
+    return (await db.scalars(select(Theme).order_by(Theme.title))).all()
+
+
+@router.patch("/{theme_id}", response_model=ThemeResponse)
+async def update_theme(
+    theme_id: str,
+    payload: ThemeCreate,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_roles(UserRole.ADMINISTRACAO)),
+):
+    theme = await db.get(Theme, theme_id)
+    if theme is None:
+        raise HTTPException(status_code=404, detail="Tema não encontrado.")
+    theme.title, theme.question, theme.active = (
+        payload.title,
+        payload.question,
+        payload.active,
+    )
+    db.add(
+        AuditLog(
+            actor_id=admin.id,
+            action="theme_updated",
+            entity_type="theme",
+            entity_id=theme_id,
+        )
+    )
+    await db.commit()
+    await db.refresh(theme)
+    return theme

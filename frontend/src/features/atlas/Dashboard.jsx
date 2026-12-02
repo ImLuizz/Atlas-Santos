@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { apiFetch } from "../../lib/api-client";
+import Conclusion from "../admin/Conclusion";
 import { profileLabel } from "./TeamMembers";
 
 export default function Dashboard({ account, onSessionExpired, photosLink, reviewLink }) {
@@ -86,6 +87,7 @@ export default function Dashboard({ account, onSessionExpired, photosLink, revie
           {reviewLink}
         </div>
       )}
+      <Conclusion onSessionExpired={onSessionExpired} />
     </section>
   );
 }

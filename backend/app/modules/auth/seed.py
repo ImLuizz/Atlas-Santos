@@ -13,6 +13,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 ACCOUNTS = (
     (
+        None,
+        "admin@atlas.test",
+        "Coordenação Atlas",
+        ParticipantKind.SERVIDOR,
+        UserRole.ADMINISTRACAO,
+    ),
+    (
         "Centro",
         "ana@atlas.test",
         "Ana Souza",
@@ -58,7 +65,7 @@ async def seed_accounts(db: AsyncSession) -> None:
             if await db.scalar(select(User.id).where(User.email == email)):
                 continue
             team = await db.scalar(select(Team).where(Team.name == team_name))
-            if team is None:
+            if team is None and team_name is not None:
                 team = Team(name=team_name, atlas_name=f"Atlas da equipe {team_name}")
                 db.add(team)
                 await db.flush()
@@ -66,7 +73,7 @@ async def seed_accounts(db: AsyncSession) -> None:
                 User(
                     email=email,
                     name=name,
-                    team_id=team.id,
+                    team_id=team.id if team else None,
                     role=role,
                     participant_kind=kind,
                     password_hash=hash_password(password),

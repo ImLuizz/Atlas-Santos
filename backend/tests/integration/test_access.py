@@ -136,7 +136,7 @@ async def test_seed_preserves_accounts_and_rejects_production(
     original.password_hash = "already-changed"
     await db_session.commit()
     await seed_accounts(db_session)
-    assert await db_session.scalar(select(func.count()).select_from(User)) == 3
+    assert await db_session.scalar(select(func.count()).select_from(User)) == 4
     await db_session.refresh(original)
     assert original.password_hash == "already-changed"
     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
@@ -146,3 +146,21 @@ async def test_seed_preserves_accounts_and_rejects_production(
     monkeypatch.delenv("ATLAS_TEST_ACCOUNT_PASSWORD", raising=False)
     with pytest.raises(RuntimeError, match="ATLAS_TEST_ACCOUNT_PASSWORD"):
         await seed_accounts(db_session)
+
+
+async def test_admin_directory_and_quota_require_admin(accounts, async_client):
+    await login(async_client, "ana@atlas.test")
+    path = "/api/v1/teams/users"
+    assert (await async_client.get(path)).status_code == 403
+    await login(async_client, "admin@atlas.test")
+    users = (await async_client.get(path)).json()
+    ana = next(user for user in users if user["email"] == "ana@atlas.test")
+    quota = f"{path}/{ana['id']}/quota"
+    assert (
+        await async_client.patch(quota, headers=HEADERS, json={"photo_quota": 12})
+    ).status_code == 200
+    await login(async_client, "ana@atlas.test")
+    assert (await async_client.get(f"{AUTH}/me")).json()["photo_quota"] == 12
+    assert (
+        await async_client.patch(quota, headers=HEADERS, json={"photo_quota": 20})
+    ).status_code == 403
