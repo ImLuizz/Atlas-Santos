@@ -17,6 +17,7 @@
     "@deck.gl/core": "9.4.1",
     "@deck.gl/layers": "9.4.1",
     "@deck.gl/mapbox": "9.4.1",
+    "jspdf": "^4.2.1",
     "mapbox-gl": "3.35.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
@@ -39,4 +40,3 @@
     "vitest": "^2.1.8"
   }
 }
-
