@@ -7,6 +7,7 @@ x-backend: &backend
     DATABASE_URL: postgresql+psycopg://atlas:atlas@db:5432/atlas
     ENVIRONMENT: development
     COOKIE_SECURE: "false"
+    MAPBOX_ACCESS_TOKEN: ${MAPBOX_ACCESS_TOKEN:-${VITE_MAPBOX_ACCESS_TOKEN:-}}
     STORAGE_LOCAL_DIR: /var/lib/atlas/photos
     PYTHONDONTWRITEBYTECODE: "1"
   volumes:

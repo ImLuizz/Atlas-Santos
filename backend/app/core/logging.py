@@ -16,6 +16,9 @@ def setup_logging() -> None:
         force=True,
     )
     logging.getLogger("botocore").setLevel(logging.WARNING)
+    # Directions URLs include the token and the positions of photographs.
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)
     # Quiet overly chatty loggers in dev
     logging.getLogger("uvicorn.access").setLevel(logging.INFO)
     logging.getLogger("sqlalchemy.engine").setLevel(
