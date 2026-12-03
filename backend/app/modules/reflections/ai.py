@@ -5,7 +5,7 @@ from app.modules.auth.models import User, UserRole
 from app.modules.photos.models import Photo, PhotoStatus
 from app.modules.reflections.models import TripConclusion
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -60,6 +60,8 @@ async def suggest_photo_description(
 
 
 class ConclusionReview(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     final_text: str = Field(min_length=20)
 
 
@@ -81,7 +83,7 @@ async def draft_conclusion(
         .scalars()
         .all()
     )
-    if len(reflections) < 3:
+    if sum(bool(text.strip()) for text in reflections) < 3:
         return {"status": "insufficient", "draft_text": None}
     conclusion = (
         await db.execute(select(TripConclusion).limit(1))
@@ -137,7 +139,10 @@ async def published_conclusion(
 ):
     conclusion = (
         await db.execute(
-            select(TripConclusion).where(TripConclusion.status == "approved").limit(1)
+            select(TripConclusion)
+            .where(TripConclusion.final_text.is_not(None))
+            .order_by(TripConclusion.updated_at.desc(), TripConclusion.id)
+            .limit(1)
         )
     ).scalar_one_or_none()
     if conclusion is None:
