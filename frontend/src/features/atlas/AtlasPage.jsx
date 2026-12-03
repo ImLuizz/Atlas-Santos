@@ -13,6 +13,7 @@ import { profileLabel } from "./TeamMembers";
 import "./atlas.css";
 import "./navigation.css";
 import { atlasPaths, atlasView } from "./paths";
+import Conclusion from "../admin/Conclusion";
 import Dashboard from "./Dashboard";
 
 const icons = {
@@ -41,6 +42,9 @@ const icons = {
       <circle cx="9" cy="7" r="4" />
       <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
     </>
+  ),
+  book: (
+    <path d="M12 5.5C9 3.5 5.5 3.5 2 4.5v14c3.5-1 7-1 10 1 3-2 6.5-2 10-1v-14c-3.5-1-7-1-10 1Zm0 0v14" />
   ),
   download: (
     <>
@@ -200,6 +204,7 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
             )}
           {account.team && link("dashboard", "Meu painel", "image")}
           {account.team && link("mine", "Minhas fotos", "upload")}
+          {link("conclusion", "Conclusão da viagem", "book")}
           {captain && link("review", "Gestão do grupo", "users", management)}
           {admin && link("admin", "Administração", "users")}
         </nav>
@@ -237,11 +242,21 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
       )}
       <main className="atlas-main" inert={menuOpen ? "" : undefined}>
         <div className="scope-bar">
-          <span>Equipe</span>
-          <strong>{account.team?.name || "Coordenação"}</strong>
-          <i>/</i>
-          <span>Atlas</span>
-          <strong>{account.team?.atlas_name || "Atlas Santos"}</strong>
+          {view === "conclusion" ? (
+            <>
+              <span>Atlas Santos</span>
+              <i>/</i>
+              <strong>Estudo do meio</strong>
+            </>
+          ) : (
+            <>
+              <span>Equipe</span>
+              <strong>{account.team?.name || "Coordenação"}</strong>
+              <i>/</i>
+              <span>Atlas</span>
+              <strong>{account.team?.atlas_name || "Atlas Santos"}</strong>
+            </>
+          )}
         </div>
         {explorer && (
           <>
@@ -307,10 +322,12 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
         {view === "exports" && (
           <Exports team={account.team} onSessionExpired={onSessionExpired} />
         )}
+        {view === "conclusion" && <Conclusion onSessionExpired={onSessionExpired} />}
         {view === "dashboard" && (
           <Dashboard
             account={account}
             onSessionExpired={onSessionExpired}
+            conclusionLink={link("conclusion", "Ler a conclusão da viagem")}
             photosLink={link("mine", "Gerenciar fotografias")}
             reviewLink={captain && link("review", "Abrir fila")}
           />

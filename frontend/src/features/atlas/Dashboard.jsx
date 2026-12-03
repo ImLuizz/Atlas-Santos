@@ -1,9 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { apiFetch } from "../../lib/api-client";
-import Conclusion from "../admin/Conclusion";
 import { profileLabel } from "./TeamMembers";
 
-export default function Dashboard({ account, onSessionExpired, photosLink, reviewLink }) {
+export default function Dashboard({
+  account,
+  onSessionExpired,
+  photosLink,
+  reviewLink,
+  conclusionLink,
+}) {
   const [items, setItems] = useState(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -87,7 +92,10 @@ export default function Dashboard({ account, onSessionExpired, photosLink, revie
           {reviewLink}
         </div>
       )}
-      <Conclusion onSessionExpired={onSessionExpired} />
+      <div className="callout">
+        <strong>Reflexões do estudo do meio</strong>
+        {conclusionLink}
+      </div>
     </section>
   );
 }

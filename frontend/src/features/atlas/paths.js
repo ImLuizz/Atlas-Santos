@@ -1,5 +1,6 @@
 export const atlasPaths = {
   map: "/mapa",
+  conclusion: "/painel/conclusao",
   gallery: "/galeria",
   teams: "/grupos",
   dashboard: "/painel",
@@ -20,7 +21,8 @@ export function atlasView(path) {
 }
 export function canOpen(view, user) {
   if (view === "admin") return user.role === "administracao";
-  if (view === "photoDetail" && user.role === "administracao") return true;
+  if (["photoDetail", "conclusion"].includes(view) && user.role === "administracao")
+    return true;
   if (!user.team) return false;
   if (["route", "descriptions", "review"].includes(view)) return user.role === "capitao";
   return Boolean(view);

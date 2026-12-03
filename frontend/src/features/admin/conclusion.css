@@ -1,0 +1,45 @@
+.trip-conclusion .conclusion-cover {
+  padding: clamp(24px, 5vw, 64px);
+  min-height: clamp(180px, 22vw, 300px);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  color: white;
+  border-radius: 14px;
+  background:
+    linear-gradient(90deg, rgba(8, 36, 43, 0.94), rgba(8, 36, 43, 0.66)),
+    url("../../assets/santos-aerea.jpg") center 54% / cover;
+}
+.conclusion-cover h1 {
+  font:
+    650 clamp(2rem, 4.5vw, 3.8rem)/1.12 "Manrope",
+    sans-serif;
+  margin: 8px 0 12px;
+  letter-spacing: -0.045em;
+}
+.conclusion-cover p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+.trip-conclusion .conclusion-reading {
+  margin-top: 22px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: clamp(20px, 4vw, 48px);
+}
+.conclusion-reading h2 {
+  font-size: 1.35rem;
+  margin: 0 0 1rem;
+}
+.conclusion-reading p,
+.conclusion-text {
+  max-width: 68ch;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.conclusion-text {
+  font-family: Georgia, serif;
+  font-size: 1.1rem;
+  white-space: pre-wrap;
+}

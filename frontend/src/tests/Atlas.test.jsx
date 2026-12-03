@@ -132,3 +132,36 @@ it("permite repetir a consulta da sessão após falha da API", async () => {
     await screen.findByRole("heading", { name: user.team.atlas_name })
   ).toBeVisible();
 });
+
+it("abre a conclusão pelo menu e exibe a síntese aprovada da viagem", async () => {
+  const text = "No porto, as equipes registraram o encontro entre a cidade e o mar.";
+  stubApi(async (path) => {
+    if (path === "/api/v1/auth/me") return json(200, { ...user, role: "participante" });
+    if (path === "/api/v1/ai/conclusion")
+      return json(200, { status: "approved", final_text: text });
+    throw Error("Unexpected path: " + path);
+  });
+  window.history.replaceState(null, "", "/mapa");
+  render(<App />);
+  fireEvent.click(await screen.findByRole("link", { name: "Conclusão da viagem" }));
+  expect(window.location.pathname).toBe("/painel/conclusao");
+  expect(await screen.findByText(text)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Aprovar e publicar" })).toBeNull();
+});
+
+it("abre a página pelo endereço direto e aguarda a publicação da coordenação", async () => {
+  stubApi(async (path) =>
+    json(
+      200,
+      path === "/api/v1/auth/me" ? user : { status: "unavailable", final_text: null }
+    )
+  );
+  window.history.replaceState(null, "", "/painel/conclusao");
+  render(<App />);
+  expect(
+    await screen.findByRole("heading", { name: "Aguardando publicação" })
+  ).toBeVisible();
+  expect(
+    screen.getByRole("heading", { name: "Conclusão da viagem", level: 1 })
+  ).toBeVisible();
+});

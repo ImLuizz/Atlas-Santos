@@ -1,17 +1,39 @@
 import React, { useState } from "react";
+import "./conclusion.css";
 import { apiFetch } from "../../lib/api-client";
 import { Loaded, useAction, useResource } from "../atlas/Screen";
 export default function Conclusion({ onSessionExpired, review = false }) {
-  const published = useResource("/api/v1/ai/conclusion", onSessionExpired),
+  const published = useResource("/api/v1/ai/conclusion", onSessionExpired, !review),
     action = useAction(onSessionExpired),
     [draft, setDraft] = useState(null);
   return (
-    <section className="form-card">
-      <h2>Conclusão do estudo do meio</h2>
+    <section className={review ? "form-card" : "trip-conclusion"}>
+      {review ? (
+        <h2>Conclusão do estudo do meio</h2>
+      ) : (
+        <header className="conclusion-cover">
+          <p>Estudo do meio · Ecologias II</p>
+          <h1>Conclusão da viagem</h1>
+          <p>Santos · 5 a 11 de outubro</p>
+        </header>
+      )}
       <Loaded resource={published}>
-        {(data) => (
-          <p>{data.final_text || "A síntese coletiva ainda aguarda publicação."}</p>
-        )}
+        {(data) =>
+          data.status === "approved" && data.final_text?.trim() ? (
+            <article className="conclusion-reading">
+              {!review && <h2>As reflexões das equipes</h2>}
+              <div className="conclusion-text">{data.final_text}</div>
+            </article>
+          ) : (
+            <div className="conclusion-reading">
+              {!review && <h2>Aguardando publicação</h2>}
+              <p>
+                A conclusão reúne as reflexões das equipes sobre a viagem. A leitura
+                ficará disponível aqui após a revisão da coordenação.
+              </p>
+            </div>
+          )
+        }
       </Loaded>
       {review && (
         <>
