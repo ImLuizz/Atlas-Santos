@@ -21,23 +21,28 @@ export function dayPaths(photos, routes = []) {
   }
   return [...days.values()].flatMap((items) => {
     if (items.length < 2) return [];
-    const first = items[0];
-    const match = routes.find(
-      (r) =>
-        r.team_id === first.team_id &&
-        r.travel_day === first.travel_day &&
-        r.source_ids.length === items.length &&
-        r.source_ids.every(
-          (id, i) =>
-            id === items[i].id &&
-            r.source_positions[i][0] === items[i].longitude &&
-            r.source_positions[i][1] === items[i].latitude
-        )
-    );
+    const match = matchingRoute(items, routes);
     if (match)
       return match.geometry.type === "LineString"
         ? [match.geometry.coordinates]
         : match.geometry.coordinates;
-    return [items.map((p) => [p.longitude, p.latitude])];
+    return [];
   });
+}
+
+export function matchingRoute(items, routes = []) {
+  if (!items.length) return;
+  const first = items[0];
+  return routes.find(
+    (r) =>
+      r.team_id === first.team_id &&
+      r.travel_day === first.travel_day &&
+      r.source_ids.length === items.length &&
+      r.source_ids.every(
+        (id, i) =>
+          id === items[i].id &&
+          r.source_positions[i][0] === items[i].longitude &&
+          r.source_positions[i][1] === items[i].latitude
+      )
+  );
 }

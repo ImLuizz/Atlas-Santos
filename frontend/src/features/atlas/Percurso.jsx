@@ -12,7 +12,7 @@ import { apiFetch } from "../../lib/api-client";
 import { walkingSuggestion } from "./walking";
 const SantosMap = React.lazy(() => import("./SantosMap"));
 
-import { geoPhotos, dayPaths } from "./geometry";
+import { geoPhotos, dayPaths, matchingRoute } from "./geometry";
 export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
   const routes = useResource(
     "/api/v1/routes" + queryTeam(team, day ? Number(day) - 4 : ""),
@@ -22,6 +22,19 @@ export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
   return (
     <>
       <SantosMap photos={photos} paths={dayPaths(photos, routes.data)} />
+      {routes.data?.some((r) => r.routing_status === "pending") && (
+        <p role="status">Calculando o percurso pelas ruas…</p>
+      )}
+      {routes.data?.some((r) => r.routing_status === "unavailable") && (
+        <p role="status">
+          O percurso pelas ruas está indisponível. As fotos continuam no mapa.
+        </p>
+      )}
+      {routes.error && (
+        <p role="alert">
+          {routes.error} <button onClick={routes.reload}>Tentar novamente</button>
+        </p>
+      )}
       {resource.error && (
         <p role="alert">
           {resource.error} <button onClick={resource.reload}>Tentar novamente</button>
@@ -32,8 +45,16 @@ export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
 }
 export default function Percurso({ team, onSessionExpired }) {
   const [day, setDay] = useState("1");
-  const routes = useResource("/api/v1/routes" + queryTeam(team, day), onSessionExpired);
-  const photos = useResource("/api/v1/photos" + queryTeam(team, day), onSessionExpired);
+  const routes = useResource(
+    "/api/v1/routes" + queryTeam(team, day),
+    onSessionExpired,
+    true
+  );
+  const photos = useResource(
+    "/api/v1/photos" + queryTeam(team, day),
+    onSessionExpired,
+    true
+  );
   return (
     <>
       <Heading
@@ -48,16 +69,26 @@ export default function Percurso({ team, onSessionExpired }) {
       <Loaded resource={photos}>
         {(items) => (
           <Loaded resource={routes}>
-            {(versions) => (
-              <RouteDraft
-                saved={versions.find((r) => r.approved)}
-                key={team.id + day}
-                team={team}
-                day={day}
-                photos={items}
-                onSessionExpired={onSessionExpired}
-              />
-            )}
+            {(versions) => {
+              const points = geoPhotos(items);
+              const saved = matchingRoute(points, versions);
+              return (
+                <RouteDraft
+                  saved={saved}
+                  reloadRoutes={routes.reload}
+                  key={JSON.stringify([
+                    team.id,
+                    day,
+                    saved?.approved ? saved.stops : null,
+                    points.map((p) => [p.id, p.longitude, p.latitude, p.captured_at]),
+                  ])}
+                  team={team}
+                  day={day}
+                  photos={items}
+                  onSessionExpired={onSessionExpired}
+                />
+              );
+            }}
           </Loaded>
         )}
       </Loaded>
@@ -72,7 +103,7 @@ function sections(stops) {
   }
   return paths.filter((path) => path.length > 1);
 }
-function RouteDraft({ photos, team, day, saved, onSessionExpired }) {
+function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }) {
   const original = useMemo(
     () =>
       geoPhotos(photos).map((p) => ({
@@ -83,7 +114,7 @@ function RouteDraft({ photos, team, day, saved, onSessionExpired }) {
     [photos]
   );
   const [stops, setStops] = useState(() =>
-      saved
+      saved?.approved
         ? saved.stops.map((s) => ({
             ...original.find((p) => p.id === s.photo_id),
             id: s.photo_id || crypto.randomUUID(),
@@ -97,23 +128,28 @@ function RouteDraft({ photos, team, day, saved, onSessionExpired }) {
     ),
     [adding, setAdding] = useState(false),
     [message, setMessage] = useState("");
-  const [suggestion, setSuggestion] = useState(() =>
-      saved?.provider_name === "mapbox/walking"
-        ? {
-            paths:
-              saved.geometry.type === "LineString"
-                ? [saved.geometry.coordinates]
-                : saved.geometry.coordinates,
-            meters: saved.estimated_distance_meters,
-          }
-        : null
-    ),
-    [loading, setLoading] = useState(false);
+  const [edited, setEdited] = useState(false);
+  const [manualSuggestion, setSuggestion] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const savedWalking =
+    saved?.provider_name === "mapbox/walking" && saved.routing_status === "ready";
+  const suggestion =
+    manualSuggestion ||
+    (!edited && savedWalking
+      ? {
+          paths:
+            saved.geometry.type === "LineString"
+              ? [saved.geometry.coordinates]
+              : saved.geometry.coordinates,
+          meters: saved.estimated_distance_meters,
+        }
+      : null);
   const active = useRef(null);
   const [review, setReview] = useState(false);
   const approval = useAction(onSessionExpired);
   useEffect(() => () => active.current?.abort(), []);
   function updateStops(next) {
+    setEdited(true);
     setReview(false);
     active.current?.abort();
     setLoading(false);
@@ -129,7 +165,10 @@ function RouteDraft({ photos, team, day, saved, onSessionExpired }) {
     setMessage("");
     try {
       const result = await walkingSuggestion(sections(stops), controller.signal);
-      if (!controller.signal.aborted) setSuggestion(result);
+      if (!controller.signal.aborted) {
+        setEdited(true);
+        setSuggestion(result);
+      }
     } catch (error) {
       if (!controller.signal.aborted) setMessage(error.message);
     } finally {
@@ -200,6 +239,7 @@ function RouteDraft({ photos, team, day, saved, onSessionExpired }) {
                       }),
                     });
                     setReview(false);
+                    reloadRoutes();
                     return "Versão aprovada.";
                   } catch (err) {
                     if ([404, 405, 501].includes(err.status))
@@ -217,6 +257,27 @@ function RouteDraft({ photos, team, day, saved, onSessionExpired }) {
           </div>
         </section>
       )}
+      {saved?.routing_status === "pending" && (
+        <p role="status">Calculando o percurso pedestre desta equipe…</p>
+      )}
+      {saved?.routing_status === "unavailable" && (
+        <p role="status">
+          Não foi possível calcular o percurso pelas ruas.{" "}
+          <button
+            disabled={approval.busy}
+            onClick={() =>
+              approval.run(async () => {
+                await apiFetch("/api/v1/routes/rebuild" + queryTeam(team, day), {
+                  method: "POST",
+                });
+                reloadRoutes();
+              })
+            }
+          >
+            Tentar recalcular
+          </button>
+        </p>
+      )}
       {approval.feedback}
       {adding && (
         <p role="status">Clique no mapa para inserir o ponto no fim do percurso.</p>
@@ -224,7 +285,7 @@ function RouteDraft({ photos, team, day, saved, onSessionExpired }) {
       {message && <p role="status">{message}</p>}
       <SantosMap
         photos={photos}
-        paths={suggestion?.paths || sections(stops)}
+        paths={suggestion?.paths || (edited || saved?.approved ? sections(stops) : [])}
         onMapClick={
           adding
             ? (position) => {
@@ -249,8 +310,14 @@ function RouteDraft({ photos, team, day, saved, onSessionExpired }) {
               maximumFractionDigits: 2,
             }) +
             " km estimados."
-          : "A linha liga as fotografias em sequência. Solicite uma sugestão para estimar as ruas percorridas."}{" "}
-        Aprove a versão para usar este traçado no mapa e nas exportações.
+          : edited || saved?.approved
+            ? "O traçado liga as paradas em sequência."
+            : "O percurso é estimado pelas ruas a partir de duas fotos com localização autorizada."}{" "}
+        {edited
+          ? "Aprove suas alterações para publicá-las no atlas."
+          : saved?.approved
+            ? "Versão aprovada pela capitania."
+            : "O mapa e as exportações acompanham o recálculo automático."}
       </p>
       {stops.length === 0 ? (
         <p className="photo-empty">
