@@ -18,6 +18,7 @@ export default function SantosMap({ photos = [], paths = [], onMapClick }) {
   clickRef.current = onMapClick;
   const container = useRef(null);
   const mapRef = useRef(null);
+  const framedPhotos = useRef(false);
   const [status, setStatus] = useState("loading");
   const [attempt, setAttempt] = useState(0);
 
@@ -78,12 +79,28 @@ export default function SantosMap({ photos = [], paths = [], onMapClick }) {
       cancelAnimationFrame(frame);
       overlayRef.current = null;
       mapRef.current = null;
+      framedPhotos.current = false;
       map?.remove();
     };
   }, [attempt]);
 
   useEffect(() => {
     if (status !== "ready" || !overlayRef.current) return;
+    const locatedPhotos = photos.filter(
+      (p) => Number.isFinite(p.latitude) && Number.isFinite(p.longitude)
+    );
+    if (locatedPhotos.length && !framedPhotos.current) {
+      const bounds = new mapboxgl.LngLatBounds();
+      for (const p of locatedPhotos) bounds.extend([p.longitude, p.latitude]);
+      mapRef.current.fitBounds(bounds, {
+        padding: 48,
+        maxZoom: santosView.zoom,
+        pitch: santosView.pitch,
+        bearing: santosView.bearing,
+        duration: 0,
+      });
+      framedPhotos.current = true;
+    }
     overlayRef.current.setProps({
       layers: [
         new PathLayer({
@@ -96,9 +113,7 @@ export default function SantosMap({ photos = [], paths = [], onMapClick }) {
         }),
         new ScatterplotLayer({
           id: "fotografias",
-          data: photos.filter(
-            (p) => Number.isFinite(p.latitude) && Number.isFinite(p.longitude)
-          ),
+          data: locatedPhotos,
           getPosition: (p) => [p.longitude, p.latitude],
           radiusUnits: "pixels",
           getRadius: 7,

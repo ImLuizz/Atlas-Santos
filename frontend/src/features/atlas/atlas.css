@@ -117,7 +117,7 @@
   isolation: isolate;
   background: #dfe8e5;
 }
-.atlas-canvas {
+.atlas-cartography > .atlas-canvas {
   position: absolute;
   inset: 0;
 }
