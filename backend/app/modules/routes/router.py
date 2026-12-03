@@ -9,6 +9,7 @@ from app.modules.routes.service import (
     current_routes,
     eligible_photos,
     route_distance,
+    schedule_missing_days,
     sources,
 )
 from app.modules.teams.models import Team
@@ -100,9 +101,11 @@ async def list_routes(
 
 @router.post("/rebuild")
 async def rebuild(
-    team_id: str | None = None,
+    team_id: str,
     travel_day: int | None = Query(default=None, ge=1, le=7),
     db: AsyncSession = Depends(get_db),
-    _user: User = Depends(get_current_user),
+    _captain: User = Depends(require_team_captain),
 ):
-    return {"ok": True, "rebuilt": len(await current_routes(db, team_id, travel_day))}
+    count = await schedule_missing_days(db, team_id, travel_day)
+    await db.commit()
+    return {"ok": True, "rebuilt": count}

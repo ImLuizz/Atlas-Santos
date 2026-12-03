@@ -55,6 +55,8 @@ async def export_geojson(
             }
         )
     for route in routes:
+        if not route.geometry["coordinates"]:
+            continue
         features.append(
             {
                 "type": "Feature",

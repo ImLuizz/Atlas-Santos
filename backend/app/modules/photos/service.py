@@ -152,7 +152,7 @@ async def upload_photo(
 
 
 async def edit_photo(photo_id: str, payload: PhotoEdit, db: AsyncSession, user: User):
-    photo = await db.get(Photo, photo_id)
+    photo = await db.get(Photo, photo_id, with_for_update=True)
     if photo is None or photo.status == PhotoStatus.REMOVED:
         raise HTTPException(status_code=404, detail="Fotografia não encontrada.")
     if photo.owner_id != user.id:
@@ -181,7 +181,7 @@ async def edit_photo(photo_id: str, payload: PhotoEdit, db: AsyncSession, user: 
 
 
 async def delete_photo(photo_id: str, db: AsyncSession, user: User):
-    photo = await db.get(Photo, photo_id)
+    photo = await db.get(Photo, photo_id, with_for_update=True)
     if photo is None:
         raise HTTPException(status_code=404, detail="Fotografia não encontrada.")
     if user.role == UserRole.ADMINISTRACAO:

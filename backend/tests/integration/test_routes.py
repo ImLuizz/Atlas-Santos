@@ -77,3 +77,120 @@ async def test_approved_route_is_invalidated_after_withdrawal(
     assert (
         await client.post("/api/v1/routes/revisions", params=params, json=payload)
     ).status_code == 409
+
+
+async def test_worker_recalculates_and_discards_obsolete_responses(
+    async_client, db_session, monkeypatch
+):
+    from app.integrations.routing.base import RouteReconstructionResult
+    from app.modules.routes import jobs
+    from app.worker.dispatcher import JobDispatcher
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    sessions = async_sessionmaker(db_session.bind, expire_on_commit=False)
+    monkeypatch.setattr("app.worker.dispatcher.async_session_factory", sessions)
+    monkeypatch.setattr(jobs, "async_session_factory", sessions)
+    queue = JobDispatcher()
+    queue.register_handler("pedestrian-route", jobs.reconstruct)
+    await seed_accounts(db_session)
+    monkeypatch.setattr(settings, "COOKIE_SECURE", False)
+    client = async_client
+    client.headers["X-Atlas-Request"] = "1"
+    login = await client.post(
+        "/api/v1/auth/login",
+        json={"email": "marina@atlas.test", "password": "Santos2026!"},
+    )
+    params = {"team_id": login.json()["team"]["id"], "travel_day": 1}
+    image = BytesIO()
+    Image.new("RGB", (8, 8)).save(image, format="JPEG")
+    ids = []
+    for i in range(3):
+        response = await client.post(
+            "/api/v1/photos",
+            files={"file": ("route.jpg", image.getvalue(), "image/jpeg")},
+            data={
+                "latitude": -23.93,
+                "longitude": -46.33 - i / 100,
+                "location_authorized": "true",
+                "travel_day": 1,
+                "captured_at": f"2026-10-05T10:0{i}:00Z",
+            },
+        )
+        assert response.status_code == 200
+        ids.append(response.json()["id"])
+
+    async def current():
+        return (await client.get("/api/v1/routes", params=params)).json()[0]
+
+    async def rebuild():
+        return (await client.post("/api/v1/routes/rebuild", params=params)).json()[
+            "rebuilt"
+        ]
+
+    calls = []
+
+    async def walking(self, points):
+        calls.append(points)
+        if len(calls) == 1:
+            # Remove the middle photo while the provider is still answering.
+            assert (await client.delete("/api/v1/photos/" + ids[1])).status_code == 200
+        coords = [[lng, lat] for lat, lng in points]
+        coords.insert(1, [-46.335, -23.931])
+        return RouteReconstructionResult(
+            geometry_geojson={"type": "LineString", "coordinates": coords},
+            estimated_distance_meters=900,
+            provider_name="mapbox/walking",
+        )
+
+    monkeypatch.setattr(jobs.MapboxWalking, "calculate_pedestrian_path", walking)
+    assert (await current())["routing_status"] == "pending"
+    assert await rebuild() == 0
+    assert await queue.fetch_and_process_next()
+    assert not calls  # The two-photo job was superseded before pickup.
+    assert await queue.fetch_and_process_next()
+    route = await current()
+    assert (
+        route["source_ids"] == [ids[0], ids[2]] and not route["geometry"]["coordinates"]
+    )
+    assert await queue.fetch_and_process_next()
+    route = await current()
+    assert len(calls) == 2 and len(calls[0]) == 3 and len(calls[1]) == 2
+    assert route["routing_status"] == "ready" and not route["approved"]
+    assert route["estimated_distance_meters"] == 900
+    features = (await client.get("/api/v1/exports/geojson", params=params)).json()[
+        "features"
+    ]
+    assert features[-1]["geometry"] == route["geometry"]
+    assert route["geometry"]["coordinates"][1] == [-46.335, -23.931]
+    assert await rebuild() == 0
+    assert not await queue.fetch_and_process_next()
+
+    # A coordinate correction invalidates the published geometry immediately.
+    changed = await client.patch("/api/v1/photos/" + ids[2], json={"longitude": -46.36})
+    assert changed.status_code == 200
+    assert (await current())["routing_status"] == "pending"
+
+    async def unavailable(self, points):
+        raise ValueError("NoRoute")
+
+    monkeypatch.setattr(jobs.MapboxWalking, "calculate_pedestrian_path", unavailable)
+    for _ in range(3):
+        assert await queue.fetch_and_process_next()
+    route = await current()
+    assert (
+        route["routing_status"] == "unavailable"
+        and not route["geometry"]["coordinates"]
+    )
+    assert await rebuild() == 1
+    assert await rebuild() == 0
+    monkeypatch.setattr(jobs.MapboxWalking, "calculate_pedestrian_path", walking)
+    assert await queue.fetch_and_process_next()
+    assert (await current())["source_positions"][-1][0] == -46.36
+    assert (await current())["routing_status"] == "ready"
+
+    moved = await client.patch("/api/v1/photos/" + ids[2], json={"travel_day": 2})
+    assert moved.status_code == 200
+    assert (
+        await client.get("/api/v1/routes", params={"team_id": params["team_id"]})
+    ).json() == []
+    assert not await queue.fetch_and_process_next()

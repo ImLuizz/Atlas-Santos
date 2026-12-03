@@ -43,7 +43,7 @@ async def approve_photo(
     db: AsyncSession = Depends(get_db),
     captain: User = Depends(require_roles(UserRole.CAPITAO)),
 ):
-    photo = await db.get(Photo, photo_id)
+    photo = await db.get(Photo, photo_id, with_for_update=True)
     if photo is None or photo.status == PhotoStatus.REMOVED:
         raise HTTPException(status_code=404, detail="Fotografia não encontrada.")
     if photo.team_id != captain.team_id:
@@ -76,7 +76,7 @@ async def reject_photo(
 ):
     if payload.reason is None or not payload.reason.strip():
         raise HTTPException(status_code=422, detail="Justificativa obrigatória.")
-    photo = await db.get(Photo, photo_id)
+    photo = await db.get(Photo, photo_id, with_for_update=True)
     if photo is None or photo.status == PhotoStatus.REMOVED:
         raise HTTPException(status_code=404, detail="Fotografia não encontrada.")
     if photo.team_id != captain.team_id:
@@ -108,7 +108,7 @@ async def withdraw(
     db: AsyncSession = Depends(get_db),
     admin: User = Depends(require_roles(UserRole.ADMINISTRACAO)),
 ):
-    photo = await db.get(Photo, photo_id)
+    photo = await db.get(Photo, photo_id, with_for_update=True)
     if not photo or photo.status != PhotoStatus.APPROVED:
         raise HTTPException(
             status_code=404, detail="Fotografia publicada não encontrada."

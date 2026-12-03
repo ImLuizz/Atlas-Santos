@@ -6,6 +6,9 @@ import sys
 
 from app.core.config import settings
 from app.core.logging import setup_logging
+from app.db.session import async_session_factory
+from app.modules.routes.jobs import reconstruct
+from app.modules.routes.service import schedule_missing_days
 from app.worker.dispatcher import dispatcher
 
 logger = logging.getLogger("worker")
@@ -25,8 +28,14 @@ async def run_worker(poll_interval: float = 2.0, single_pass: bool = False) -> N
         f"(poll_interval={poll_interval}s, single_pass={single_pass})"
     )
 
+    dispatcher.register_handler("pedestrian-route", reconstruct)
+    needs_backfill = bool(settings.MAPBOX_ACCESS_TOKEN)
     while running:
         try:
+            if needs_backfill:
+                async with async_session_factory.begin() as db:
+                    await schedule_missing_days(db)
+                needs_backfill = False
             processed = await dispatcher.fetch_and_process_next()
             if single_pass:
                 break

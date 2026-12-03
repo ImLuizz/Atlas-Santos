@@ -1,9 +1,11 @@
 from collections import defaultdict
 from math import cos, hypot, radians
+from uuid import uuid4
 
 from app.modules.photos.models import Photo, PhotoStatus
 from app.modules.routes.models import Route
 from app.modules.teams.models import Team
+from app.worker.models import JobRecord, JobStatus
 from pydantic import BaseModel
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,6 +19,7 @@ class RouteResponse(BaseModel):
     estimated_distance_meters: float
     source_ids: list[str]
     source_positions: list[tuple[float, float]]
+    routing_status: str
     approved: bool
     stops: list[dict]
 
@@ -42,7 +45,11 @@ async def eligible_photos(db, team_id, travel_day):
     if travel_day:
         query = query.where(Photo.travel_day == travel_day)
     return (
-        await db.scalars(query.order_by(Photo.captured_at.asc().nullslast(), Photo.id))
+        await db.scalars(
+            query.order_by(
+                Photo.captured_at.asc().nullslast(), Photo.id
+            ).execution_options(populate_existing=True)
+        )
     ).all()
 
 
@@ -76,14 +83,14 @@ async def current_routes(db: AsyncSession, team_id=None, travel_day=None):
         if len(photos) < 2:
             continue
         route = versions.get((team, day))
-        approved = route is not None and route.geometry.get("sources") == sources(
-            photos
-        )
-        paths = (
-            route.geometry["paths"]
-            if approved
-            else [[[p.longitude, p.latitude] for p in photos]]
-        )
+        valid = route is not None and route.geometry.get("sources") == sources(photos)
+        paths = route.geometry.get("paths", []) if valid else []
+        approved = bool(paths) and not route.geometry.get("automatic", False)
+        status = "ready" if paths else "pending"
+        if valid and not paths:
+            job = await db.get(JobRecord, route.id)
+            if job and job.status == JobStatus.FAILED:
+                status = "unavailable"
         geometry = (
             {"type": "LineString", "coordinates": paths[0]}
             if len(paths) == 1
@@ -94,12 +101,15 @@ async def current_routes(db: AsyncSession, team_id=None, travel_day=None):
                 team_id=team,
                 travel_day=day,
                 geometry=geometry,
-                provider_name=route.provider_name if approved else "local-fallback",
+                provider_name=route.provider_name if paths else "pending",
+                routing_status=status,
                 approved=approved,
                 stops=route.geometry["stops"] if approved else [],
                 source_ids=[p.id for p in photos],
                 source_positions=[(p.longitude, p.latitude) for p in photos],
-                estimated_distance_meters=route_distance(paths),
+                estimated_distance_meters=route.estimated_distance_meters
+                if paths
+                else 0,
             )
         )
     return result
@@ -129,6 +139,61 @@ async def invalidate_changed_day(db, before, photo):
         return
     for team, day in sorted({point[:2] for point in (before, after) if point}):
         await db.scalar(select(Team.id).where(Team.id == team).with_for_update())
-        await db.execute(
-            delete(Route).where(Route.team_id == team, Route.travel_day == day)
+        await db.flush()
+        await schedule_day(db, team, day, await eligible_photos(db, team, day))
+
+
+async def schedule_day(db, team, day, photos):
+    # The caller holds the team lock until the photo change and job commit together.
+    await db.execute(
+        delete(Route).where(Route.team_id == team, Route.travel_day == day)
+    )
+    if len(photos) < 2:
+        return
+    generation = str(uuid4())
+    db.add(
+        Route(
+            id=generation,
+            team_id=team,
+            travel_day=day,
+            provider_name="mapbox/walking",
+            geometry={"automatic": True, "sources": sources(photos)},
         )
+    )
+    db.add(
+        JobRecord(
+            id=generation,
+            job_type="pedestrian-route",
+            payload={"team_id": team, "travel_day": day},
+        )
+    )
+
+
+async def schedule_missing_days(db, team_id=None, travel_day=None):
+    days = sorted(
+        {
+            (p.team_id, p.travel_day)
+            for p in await eligible_photos(db, team_id, travel_day)
+        }
+    )
+    scheduled = 0
+    for team, day in days:
+        await db.scalar(select(Team.id).where(Team.id == team).with_for_update())
+        photos = await eligible_photos(db, team, day)
+        if len(photos) < 2:
+            continue
+        route = await db.scalar(
+            select(Route)
+            .where(Route.team_id == team, Route.travel_day == day)
+            .order_by(Route.updated_at.desc(), Route.id.desc())
+            .limit(1)
+        )
+        if route and route.geometry.get("sources") == sources(photos):
+            if route.geometry.get("paths"):
+                continue
+            job = await db.get(JobRecord, route.id)
+            if job and job.status in (JobStatus.QUEUED, JobStatus.PROCESSING):
+                continue
+        await schedule_day(db, team, day, photos)
+        scheduled += 1
+    return scheduled
