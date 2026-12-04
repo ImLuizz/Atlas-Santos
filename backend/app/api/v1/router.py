@@ -23,15 +23,13 @@ def protect_write(request: Request) -> None:
         auth.require_app_request(request.headers.get("x-atlas-request"))
 
 
-if settings.ENVIRONMENT in {"development", "test", "staging"}:
-    experimental = APIRouter(dependencies=[Depends(protect_write)])
-    experimental.include_router(management.router, prefix="/teams", tags=["Equipes"])
-    experimental.include_router(passwords.router, prefix="/auth", tags=["Autenticação"])
-    experimental.include_router(photos.router, prefix="/photos", tags=["Fotografias"])
-    experimental.include_router(
-        themes.router, prefix="/themes", tags=["Olhares sobre Santos"]
-    )
-    experimental.include_router(routes.router, prefix="/routes", tags=["Percursos"])
-    experimental.include_router(exports.router, prefix="/exports", tags=["Exportações"])
-    experimental.include_router(ai.router, prefix="/ai", tags=["IA e Conclusão"])
-    api_v1_router.include_router(experimental)
+atlas = APIRouter(dependencies=[Depends(protect_write)])
+atlas.include_router(photos.router, prefix="/photos", tags=["Fotografias"])
+atlas.include_router(themes.router, prefix="/themes", tags=["Olhares sobre Santos"])
+atlas.include_router(routes.router, prefix="/routes", tags=["Percursos"])
+atlas.include_router(exports.router, prefix="/exports", tags=["Exportações"])
+atlas.include_router(ai.router, prefix="/ai", tags=["IA e Conclusão"])
+if settings.allows_test_accounts:
+    atlas.include_router(management.router, prefix="/teams", tags=["Equipes"])
+    atlas.include_router(passwords.router, prefix="/auth", tags=["Autenticação"])
+api_v1_router.include_router(atlas)
