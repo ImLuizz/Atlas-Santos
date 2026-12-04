@@ -54,6 +54,7 @@ class Settings(BaseSettings):
     RESERVATION_TTL_MINUTES: int = Field(default=30)
     PRESIGNED_UPLOAD_TTL_MINUTES: int = Field(default=10)
     PRESIGNED_DOWNLOAD_TTL_MINUTES: int = Field(default=5)
+    GEMINI_API_KEY: SecretStr | None = None
     MAPBOX_ACCESS_TOKEN: SecretStr | None = None
     JOB_TIMEOUT_SECONDS: int = Field(default=300, gt=0)
 

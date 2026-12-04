@@ -75,14 +75,13 @@ function Editor({ photo: p, onSessionExpired }) {
                 { method: "POST" }
               );
               setOptions(items);
-              return items.some((o) => o.source === "mock-ai")
-                ? "O serviço atual fornece sugestões de teste. Revise o conteúdo antes de salvar."
-                : "Sugestões disponíveis para revisão.";
+              return "Sugestão disponível. Selecione o texto, revise e salve.";
             })
           }
         >
-          Gerar sugestões
+          Gerar sugestão com Gemini
         </button>
+        <p>Ao gerar, uma cópia reduzida da foto e a reflexão são enviadas ao Gemini.</p>
         {options.map((o) => (
           <button className="suggestion" key={o.text} onClick={() => setDraft(o.text)}>
             {o.text}

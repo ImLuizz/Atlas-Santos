@@ -40,6 +40,25 @@ async def test_submission_curation_and_removal(
     assert (await async_client.get(f"{photos}/mine")).json() == []
     queue = await async_client.get(f"{photos}/curation/queue")
     assert [photo["id"] for photo in queue.json()] == [photo_id]
+    import httpx
+    from pydantic import SecretStr
+
+    def respond(request):
+        import json
+
+        payload = json.loads(request.content)
+        assert payload["contents"][0]["parts"][0]["inlineData"]["mimeType"] == "image/jpeg"
+        assert request.headers["x-goog-api-key"] == "local-only"
+        return httpx.Response(200, json={"candidates": [{
+            "content": {"parts": [{"text": "Vista da orla."}]}, "finishReason": "STOP",
+        }]})
+
+    with monkeypatch.context() as mock:
+        mock.setattr(settings, "GEMINI_API_KEY", SecretStr("local-only"))
+        mock.setattr(httpx, "AsyncClient", lambda **kw: AsyncClient(transport=httpx.MockTransport(respond), **kw))
+        proposal = await async_client.post(f"/api/v1/ai/photos/{photo_id}/descriptions")
+        assert proposal.status_code == 200
+        assert proposal.json()[0]["text"] == "Vista da orla."
     review_path = f"/api/v1/ai/photos/{photo_id}/review"
     assert (
         await async_client.post(review_path, json={"text": "Vista da orla."})
