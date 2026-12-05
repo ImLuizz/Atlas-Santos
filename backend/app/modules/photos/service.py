@@ -1,6 +1,7 @@
 import logging
 from datetime import UTC, datetime
 from io import BytesIO
+from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 from app.core.config import settings
 from app.db.audit import AuditLog
@@ -75,6 +76,7 @@ async def upload_photo(
     captured_at: str | None,
     db: AsyncSession,
     user: User,
+    upload_id: UUID | None = None,
 ):
     if not user.team_id:
         raise HTTPException(status_code=422, detail="Usuário sem equipe vinculada.")
@@ -105,6 +107,19 @@ async def upload_photo(
                 status_code=422, detail="Data de captura inválida."
             ) from None
     await db.refresh(user, with_for_update=True)
+    photo_id = (
+        uuid5(NAMESPACE_URL, f"atlas-photo:{user.id}:{upload_id}").hex
+        if upload_id
+        else uuid4().hex
+    )
+    if upload_id:
+        existing = await db.get(Photo, photo_id)
+        if existing is not None:
+            if existing.owner_id != user.id or existing.status == PhotoStatus.REMOVED:
+                raise HTTPException(
+                    status_code=409, detail="Este envio já foi utilizado."
+                )
+            return photo_response(existing)
     count = (
         await db.execute(
             select(func.count(Photo.id)).where(
@@ -114,7 +129,6 @@ async def upload_photo(
     ).scalar_one()
     if count >= user.photo_quota:
         raise HTTPException(status_code=409, detail="Cota de fotografias atingida.")
-    photo_id = __import__("uuid").uuid4().hex
     original_key = f"originals/{user.id}/{photo_id}.bin"
     derived_key = f"derived/{user.id}/{photo_id}.jpg"
     photo = Photo(
@@ -170,8 +184,16 @@ async def edit_photo(photo_id: str, payload: PhotoEdit, db: AsyncSession, user: 
         raise HTTPException(
             status_code=403, detail="Você só pode editar seus próprios registros."
         )
+    changes = payload.model_dump(exclude_unset=True)
+    location_fields = {"latitude", "longitude", "location_authorized"}
+    if (
+        changes
+        and changes.keys() <= location_fields
+        and all(getattr(photo, field) == value for field, value in changes.items())
+    ):
+        return photo_response(photo)
     before = route_point(photo)
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    for field, value in changes.items():
         setattr(photo, field, value)
     photo.status = (
         PhotoStatus.APPROVED if user.role == UserRole.CAPITAO else PhotoStatus.PENDING

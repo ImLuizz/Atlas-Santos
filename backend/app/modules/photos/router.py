@@ -1,4 +1,5 @@
 from typing import Annotated
+from uuid import UUID
 
 from app.db.session import get_db
 from app.integrations.storage.provider import photo_storage
@@ -59,6 +60,7 @@ async def upload_photo(
     longitude: Annotated[float | None, Form(ge=-180, le=180)] = None,
     location_authorized: Annotated[bool, Form()] = False,
     captured_at: Annotated[str | None, Form()] = None,
+    upload_id: Annotated[UUID | None, Form()] = None,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_roles(UserRole.PARTICIPANTE, UserRole.CAPITAO)),
 ):
@@ -72,6 +74,7 @@ async def upload_photo(
         latitude=latitude,
         longitude=longitude,
         captured_at=captured_at,
+        upload_id=upload_id,
         db=db,
         user=user,
     )
