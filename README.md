@@ -24,7 +24,7 @@ Na primeira execução, o Docker baixa as dependências, inicia o PostgreSQL e a
 
 As imagens do Compose ficam no volume privado `fotos`. Em homologação, configure `STORAGE_ENDPOINT_URL`, `STORAGE_BUCKET_NAME`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` e `STORAGE_REGION` no backend para usar o Railway Bucket. O bucket guarda os originais e as cópias sem EXIF que a API entrega após verificar a permissão.
 
-Para abrir o mapa 3D, configure `VITE_MAPBOX_ACCESS_TOKEN` com seu token público do Mapbox em `frontend/.env.local`. Com Docker, execute `docker compose --env-file frontend/.env.local up --build`. Se usar o Vite diretamente, ele lê esse arquivo ao iniciar.
+Para abrir o mapa, configure `VITE_MAPBOX_ACCESS_TOKEN` com seu token público do Mapbox em `frontend/.env.local`. Com Docker, execute `docker compose --env-file frontend/.env.local up --build`. Se usar o Vite diretamente, ele lê esse arquivo ao iniciar.
 
 O Compose prepara quatro contas no banco de desenvolvimento. Abra a [tela de acesso local](http://localhost:5173/login) e use a senha `Santos2026!`.
 

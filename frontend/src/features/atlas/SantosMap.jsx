@@ -8,8 +8,8 @@ import { config } from "../../lib/config";
 const santosView = {
   center: [config.map.defaultLng, config.map.defaultLat],
   zoom: config.map.defaultZoom,
-  pitch: 60,
-  bearing: -22,
+  pitch: 0,
+  bearing: 0,
 };
 
 export default function SantosMap({ photos = [], paths = [], onMapClick }) {
@@ -35,10 +35,14 @@ export default function SantosMap({ photos = [], paths = [], onMapClick }) {
         map = new mapboxgl.Map({
           container: container.current,
           style: "mapbox://styles/mapbox/standard",
+          projection: "mercator",
+          maxPitch: 0,
+          dragRotate: false,
+          touchPitch: false,
           config: {
             basemap: {
-              show3dObjects: true,
-              show3dBuildings: true,
+              show3dObjects: false,
+              show3dBuildings: false,
               showPointOfInterestLabels: false,
               showTransitLabels: false,
               showLandmarkIcons: false,
@@ -51,12 +55,13 @@ export default function SantosMap({ photos = [], paths = [], onMapClick }) {
           locale: {
             "NavigationControl.ZoomIn": "Aproximar",
             "NavigationControl.ZoomOut": "Afastar",
-            "NavigationControl.ResetBearing": "Orientar o mapa para o norte",
           },
         });
         mapRef.current = map;
+        map.touchZoomRotate.disableRotation();
+        map.keyboard.disableRotation();
         map.addControl(
-          new mapboxgl.NavigationControl({ visualizePitch: true }),
+          new mapboxgl.NavigationControl({ showCompass: false }),
           "top-left"
         );
         map.on("error", (event) => {
@@ -140,7 +145,7 @@ export default function SantosMap({ photos = [], paths = [], onMapClick }) {
           type="button"
           onClick={() => mapRef.current?.easeTo(santosView)}
         >
-          Restaurar vista 3D
+          Restaurar vista inicial
         </button>
       )}
       {status !== "ready" && (
