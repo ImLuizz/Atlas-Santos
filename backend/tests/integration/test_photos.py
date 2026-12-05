@@ -4,6 +4,7 @@ from app.core.config import settings
 from app.modules.auth.seed import seed_accounts
 from httpx import AsyncClient
 from PIL import Image
+from PIL.TiffImagePlugin import IFDRational
 
 
 async def test_submission_curation_and_removal(
@@ -19,9 +20,18 @@ async def test_submission_curation_and_removal(
     assert (await async_client.post(login, json=student)).status_code == 200
 
     image = BytesIO()
-    Image.new("RGB", (8, 8)).save(image, format="JPEG")
+    exif = Image.Exif()
+    exif[0x8825] = {
+        1: "S",
+        2: tuple(IFDRational(value) for value in (23, 58, 0)),
+        3: "W",
+        4: tuple(IFDRational(value) for value in (46, 20, 0)),
+    }
+    Image.new("RGB", (8, 8)).save(image, format="JPEG", exif=exif)
     submitted = await async_client.post(
-        photos, files={"file": ("orla.jpg", image.getvalue(), "image/jpeg")}
+        photos,
+        data={"location_authorized": "true"},
+        files={"file": ("orla.jpg", image.getvalue(), "image/jpeg")},
     )
     assert submitted.status_code == 200
     assert submitted.json()["status"] == "pending"
@@ -47,15 +57,28 @@ async def test_submission_curation_and_removal(
         import json
 
         payload = json.loads(request.content)
-        assert payload["contents"][0]["parts"][0]["inlineData"]["mimeType"] == "image/jpeg"
+        image_part = payload["contents"][0]["parts"][0]["inlineData"]
+        assert image_part["mimeType"] == "image/jpeg"
         assert request.headers["x-goog-api-key"] == "local-only"
-        return httpx.Response(200, json={"candidates": [{
-            "content": {"parts": [{"text": "Vista da orla."}]}, "finishReason": "STOP",
-        }]})
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {
+                        "content": {"parts": [{"text": "Vista da orla."}]},
+                        "finishReason": "STOP",
+                    }
+                ]
+            },
+        )
 
     with monkeypatch.context() as mock:
         mock.setattr(settings, "GEMINI_API_KEY", SecretStr("local-only"))
-        mock.setattr(httpx, "AsyncClient", lambda **kw: AsyncClient(transport=httpx.MockTransport(respond), **kw))
+        mock.setattr(
+            httpx,
+            "AsyncClient",
+            lambda **kw: AsyncClient(transport=httpx.MockTransport(respond), **kw),
+        )
         proposal = await async_client.post(f"/api/v1/ai/photos/{photo_id}/descriptions")
         assert proposal.status_code == 200
         assert proposal.json()[0]["text"] == "Vista da orla."
@@ -65,6 +88,8 @@ async def test_submission_curation_and_removal(
     ).status_code == 200
     approved = await async_client.post(f"{photos}/{photo_id}/approve")
     assert approved.json()["status"] == "approved"
+    assert approved.json()["latitude"] == -(23 + 58 / 60)
+    assert approved.json()["longitude"] == -(46 + 20 / 60)
     assert [photo["id"] for photo in (await async_client.get(photos)).json()] == [
         photo_id
     ]
