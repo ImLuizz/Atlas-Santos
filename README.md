@@ -20,7 +20,7 @@
 
 ---
 
-## O que é o projeto
+## Sobre o projeto
 
 Entre os dias 5 e 11 de outubro de 2026, **83 estudantes e 12 servidores do IFSP Campus Araraquara** participaram de um estudo do meio em Santos (SP), vinculado à disciplina **Ecologias II**. Ao longo de sete dias em campo, diferentes grupos percorreram áreas históricas, portuárias e costeiras da cidade observando relações entre território, memória, ambiente e sociedade.
 
