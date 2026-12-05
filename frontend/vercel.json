@@ -1,6 +1,19 @@
 {
   "rewrites": [
     {
+      "source": "/api/v1/photos",
+      "has": [
+        { "type": "host", "value": "atlas-santos.vercel.app" },
+        { "type": "header", "key": "content-type", "value": "multipart/form-data.*" }
+      ],
+      "destination": "https://atlas-santos-production.up.railway.app/api/v1/photos"
+    },
+    {
+      "source": "/api/v1/photos/:id/image",
+      "has": [{ "type": "host", "value": "atlas-santos.vercel.app" }],
+      "destination": "https://atlas-santos-production.up.railway.app/api/v1/photos/:id/image"
+    },
+    {
       "source": "/api/v1/:path*",
       "destination": "/api/railway?route=:path*"
     },

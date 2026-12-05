@@ -240,6 +240,8 @@ export default function PhotoWorkspace({ view, account, onSessionExpired }) {
       }
     } catch (err) {
       if (err.status === 401) onSessionExpired();
+      else if (view === "mine" && err.status === 413)
+        setError("A fotografia excede o limite de envio. Tente um arquivo menor.");
       else
         setError(
           typeof err.payload?.detail === "string"
