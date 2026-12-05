@@ -1,6 +1,6 @@
 import { config } from "../../lib/config";
 import { dayRoutePaths, geoPhotos } from "../atlas/geometry";
-import { dayColors, hotelPosition } from "../atlas/trip";
+import { dayColors, hotelLegend, hotelPosition } from "../atlas/trip";
 
 const map = { x: 64, y: 456, width: 952, height: 1136 };
 
@@ -177,7 +177,7 @@ export async function makeStory(team, day, photos, routes) {
     : "Locais registrados pela equipe";
   ctx.fillText(basemap ? legend : legend + "  ·  Mapa esquemático", 64, 1649);
   ctx.font = "23px system-ui, sans-serif";
-  ctx.fillText("H · Hotel Atlântico, partida e chegada", 64, 1690);
+  ctx.fillText(hotelLegend(day), 64, 1690);
   const dates = [...new Set(segments.map((segment) => segment.day))].sort();
   if (!day) {
     dates.forEach((date, index) => {

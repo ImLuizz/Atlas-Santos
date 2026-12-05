@@ -16,7 +16,7 @@ const second = {
   longitude: -46.33,
 };
 describe("Reconstrução do atlas", () => {
-  it("reordena os registros e retira o trecho quando sobra uma única foto elegível", () => {
+  it("não inventa um trecho sem geometria calculada para as fotos", () => {
     const photos = [
       second,
       { ...first, id: "hidden", latitude: null },
@@ -41,6 +41,14 @@ describe("Reconstrução do atlas", () => {
     expect(dayPaths([second, first], routes)).toEqual([coords]);
     expect(dayPaths([first], routes)).toEqual([]);
     expect(dayPaths([first, { ...second, longitude: -46.35 }], routes)).toEqual([]);
+    const soloCoords = [[-46.3332962, -23.9689478], positions[0]];
+    const solo = {
+      ...routes[0],
+      source_ids: ["a"],
+      source_positions: [positions[0]],
+      geometry: { type: "LineString", coordinates: soloCoords },
+    };
+    expect(dayPaths([first], [solo])).toEqual([soloCoords]);
   });
   it("resolve os atalhos do protótipo e restringe a gestão por perfil", () => {
     expect(atlasView("/painel/narrador")).toBe("descriptions");

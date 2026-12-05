@@ -13,7 +13,14 @@ import { walkingSuggestion } from "./walking";
 const SantosMap = React.lazy(() => import("./SantosMap"));
 
 import { geoPhotos, dayRoutePaths, matchingRoute } from "./geometry";
-import { dayColors, hotelName, hotelPosition, tripTime } from "./trip";
+import {
+  dayColors,
+  hotelLegend,
+  hotelName,
+  hotelPosition,
+  returnTripDay,
+  tripTime,
+} from "./trip";
 export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
   const routes = useResource(
     "/api/v1/routes" + queryTeam(team, day ? Number(day) - 4 : ""),
@@ -33,7 +40,7 @@ export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
         teamName={team.name}
       />
       <div className="route-day-legend">
-        <span>H · {hotelName}, partida e chegada</span>
+        <span>{hotelLegend(day ? Number(day) - 4 : null)}</span>
         {!day &&
           days.map((date) => (
             <span key={date}>
@@ -155,17 +162,18 @@ const hotelStops = [
   },
 ];
 
-function withHotel(stops) {
+function withHotel(stops, returnToHotel) {
   return [
     hotelStops[0],
     ...stops.map((stop, i) =>
       i === stops.length - 1 ? { ...stop, split: false } : stop
     ),
-    hotelStops[1],
+    ...(returnToHotel ? [hotelStops[1]] : []),
   ];
 }
 
 function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }) {
+  const returnToHotel = Number(day) !== returnTripDay;
   const original = useMemo(
     () =>
       geoPhotos(photos).map((p) => ({
@@ -177,30 +185,37 @@ function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }
     [photos]
   );
   const [stops, setStops] = useState(() =>
-      original.length >= 2
+      original.length > 0
         ? withHotel(
             saved?.approved
-              ? (saved.hotel_loop ? saved.stops.slice(1, -1) : saved.stops).map((s) => ({
-                  ...original.find((p) => p.id === s.photo_id),
-                  id: s.photo_id || crypto.randomUUID(),
-                  label:
-                    original.find((p) => p.id === s.photo_id)?.label ||
-                    "Ponto intermediário",
-                  manual: !s.photo_id,
-                  position: s.position,
-                  split: s.split_after,
-                }))
-              : original
+              ? saved.stops
+                  .slice(
+                    saved.hotel_departure || saved.hotel_loop ? 1 : 0,
+                    saved.hotel_loop ? -1 : undefined
+                  )
+                  .map((s) => ({
+                    ...original.find((p) => p.id === s.photo_id),
+                    id: s.photo_id || crypto.randomUUID(),
+                    label:
+                      original.find((p) => p.id === s.photo_id)?.label ||
+                      "Ponto intermediário",
+                    manual: !s.photo_id,
+                    position: s.position,
+                    split: s.split_after,
+                  }))
+              : original,
+            returnToHotel
           )
         : []
     ),
     [adding, setAdding] = useState(false),
     [message, setMessage] = useState("");
   const [edited, setEdited] = useState(false);
+  const lastEditable = stops.length - 1 - Number(returnToHotel);
   const [manualSuggestion, setSuggestion] = useState(null);
   const [loading, setLoading] = useState(false);
   const savedWalking =
-    saved?.hotel_loop &&
+    (saved?.hotel_departure || saved?.hotel_loop) &&
     saved.provider_name === "mapbox/walking" &&
     saved.routing_status === "ready";
   const suggestion =
@@ -225,7 +240,7 @@ function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }
     setLoading(false);
     setSuggestion(null);
     setMessage("");
-    setStops(withHotel(next.slice(1, -1)));
+    setStops(withHotel(next.slice(1, returnToHotel ? -1 : undefined), returnToHotel));
   }
   async function suggest() {
     active.current?.abort();
@@ -255,19 +270,19 @@ function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }
       <div className="route-actions">
         <button
           onClick={() => {
-            updateStops(withHotel(original));
+            updateStops(withHotel(original, returnToHotel));
             setMessage(
               "Sequência reconstruída a partir das fotografias com localização autorizada."
             );
           }}
-          disabled={original.length < 2}
+          disabled={!original.length}
         >
           Reconstruir pelas fotos
         </button>
         <button disabled={loading || !sections(stops).length} onClick={suggest}>
           {loading ? "Consultando ruas…" : "Solicitar sugestão pedestre"}
         </button>
-        <button disabled={original.length < 2} onClick={() => setAdding(!adding)}>
+        <button disabled={!original.length} onClick={() => setAdding(!adding)}>
           {adding ? "Cancelar ponto" : "Adicionar ponto intermediário"}
         </button>
         <button
@@ -350,7 +365,7 @@ function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }
       )}
       {approval.feedback}
       {adding && (
-        <p role="status">Clique no mapa para inserir o ponto antes da chegada.</p>
+        <p role="status">Clique no mapa para adicionar uma parada ao percurso.</p>
       )}
       {message && <p role="status">{message}</p>}
       <SantosMap
@@ -361,15 +376,16 @@ function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }
         onMapClick={
           adding
             ? (position) => {
+                const insertAt = lastEditable + 1;
                 updateStops([
-                  ...stops.slice(0, -1),
+                  ...stops.slice(0, insertAt),
                   {
                     id: crypto.randomUUID(),
                     label: "Ponto intermediário",
                     position,
                     manual: true,
                   },
-                  hotelStops[1],
+                  ...stops.slice(insertAt),
                 ]);
                 setAdding(false);
               }
@@ -385,7 +401,7 @@ function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }
             " km estimados."
           : edited || saved?.approved
             ? "O traçado liga as paradas em sequência."
-            : "O percurso é estimado pelas ruas a partir de duas fotos com localização autorizada."}{" "}
+            : "O percurso é estimado pelas ruas a partir das fotos com localização autorizada."}{" "}
         {edited
           ? "Aprove suas alterações para publicá-las no atlas."
           : saved?.approved
@@ -394,7 +410,8 @@ function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }
       </p>
       {stops.length === 0 ? (
         <p className="photo-empty">
-          O percurso precisa de duas fotografias com localização autorizada neste dia.
+          O percurso precisa de pelo menos uma fotografia com localização autorizada neste
+          dia.
         </p>
       ) : (
         <ol className="table-list">
@@ -413,12 +430,12 @@ function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }
                   </button>
                   <button
                     aria-label={"Descer " + s.label}
-                    disabled={i === stops.length - 2}
+                    disabled={i === lastEditable}
                     onClick={() => swap(i, i + 1)}
                   >
                     ↓
                   </button>
-                  {i < stops.length - 2 && (
+                  {i < lastEditable && (
                     <button
                       onClick={() =>
                         updateStops(

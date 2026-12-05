@@ -24,7 +24,6 @@ export function dayRoutePaths(photos, routes = []) {
     days.get(key).push(photo);
   }
   return [...days.values()].flatMap((items) => {
-    if (items.length < 2) return [];
     const match = matchingRoute(items, routes);
     if (!match) return [];
     const paths =

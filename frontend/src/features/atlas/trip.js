@@ -1,6 +1,15 @@
 // Hotel Atlântico, Gonzaga. OpenStreetMap way 234472637.
 export const hotelPosition = [-46.3332962, -23.9689478];
 export const hotelName = "Hotel Atlântico";
+export const returnTripDay = 7;
+
+export function hotelLegend(day) {
+  return (
+    "H · " +
+    hotelName +
+    (day ? (Number(day) === returnTripDay ? ", partida" : ", partida e chegada") : "")
+  );
+}
 export const dayColors = [
   [15, 111, 103],
   [169, 64, 40],

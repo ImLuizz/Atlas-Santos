@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 # Hotel Atlântico, Gonzaga. OpenStreetMap way 234472637.
 HOTEL_POSITION = (-46.3332962, -23.9689478)
+RETURN_TRIP_DAY = 7  # 11 de outubro
 
 
 class RouteResponse(BaseModel):
@@ -25,6 +26,7 @@ class RouteResponse(BaseModel):
     routing_status: str
     approved: bool
     stops: list[dict]
+    hotel_departure: bool = False
     hotel_loop: bool = False
 
 
@@ -84,10 +86,10 @@ async def current_routes(db: AsyncSession, team_id=None, travel_day=None):
         groups[(photo.team_id, photo.travel_day)].append(photo)
     result = []
     for (team, day), photos in sorted(groups.items()):
-        if len(photos) < 2:
-            continue
         route = versions.get((team, day))
         valid = route is not None and route.geometry.get("sources") == sources(photos)
+        if valid and day == RETURN_TRIP_DAY and route.geometry.get("hotel_loop"):
+            valid = False
         paths = route.geometry.get("paths", []) if valid else []
         approved = bool(paths) and not route.geometry.get("automatic", False)
         status = "ready" if paths else "pending"
@@ -108,6 +110,13 @@ async def current_routes(db: AsyncSession, team_id=None, travel_day=None):
                 provider_name=route.provider_name if paths else "pending",
                 routing_status=status,
                 approved=approved,
+                hotel_departure=bool(
+                    paths
+                    and (
+                        route.geometry.get("hotel_departure")
+                        or route.geometry.get("hotel_loop")
+                    )
+                ),
                 hotel_loop=bool(paths and route.geometry.get("hotel_loop")),
                 stops=route.geometry["stops"] if approved else [],
                 source_ids=[p.id for p in photos],
@@ -173,7 +182,7 @@ async def schedule_day(db, team, day, photos, previous=None):
     await db.execute(
         delete(Route).where(Route.team_id == team, Route.travel_day == day)
     )
-    if len(photos) < 2:
+    if not photos:
         return
     generation = str(uuid4())
     geometry = {"automatic": True, "sources": sources(photos)}
@@ -208,7 +217,7 @@ async def schedule_missing_days(db, team_id=None, travel_day=None):
     for team, day in days:
         await db.scalar(select(Team.id).where(Team.id == team).with_for_update())
         photos = await eligible_photos(db, team, day)
-        if len(photos) < 2:
+        if not photos:
             continue
         route = await db.scalar(
             select(Route)
@@ -219,7 +228,12 @@ async def schedule_missing_days(db, team_id=None, travel_day=None):
         previous = None
         if route and route.geometry.get("sources") == sources(photos):
             if route.geometry.get("paths"):
-                if route.geometry.get("hotel_loop"):
+                loop = route.geometry.get("hotel_loop")
+                if (day != RETURN_TRIP_DAY and loop) or (
+                    day == RETURN_TRIP_DAY
+                    and route.geometry.get("hotel_departure")
+                    and not loop
+                ):
                     continue
                 if not route.geometry.get("automatic"):
                     previous = {

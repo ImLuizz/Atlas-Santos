@@ -17,13 +17,20 @@ async def test_hotel_preserves_previous_manual_route():
         {
             "provider": "local-fallback",
             "geometry": {"stops": stops, "paths": [positions]},
-        }
+        },
+        return_to_hotel=True,
     )
     assert geometry["paths"] == [
         [list(HOTEL_POSITION), *positions, list(HOTEL_POSITION)]
     ]
     assert geometry["stops"][1:-1] == stops
     assert distance > 0 and provider == "local-fallback"
+    adjusted, _, _ = await extend_revision(
+        {"provider": provider, "geometry": {**geometry, "hotel_loop": True}},
+        return_to_hotel=False,
+    )
+    assert adjusted["paths"] == [[list(HOTEL_POSITION), *positions]]
+    assert adjusted["stops"][1:] == stops
 
 
 async def test_approved_route_is_invalidated_after_withdrawal(
@@ -93,7 +100,9 @@ async def test_approved_route_is_invalidated_after_withdrawal(
             f"/api/v1/photos/{ids[0]}/withdraw", json={"reason": "Privacidade"}
         )
     ).status_code == 200
-    assert (await client.get("/api/v1/routes", params=params)).json() == []
+    route = (await client.get("/api/v1/routes", params=params)).json()[0]
+    assert route["source_ids"] == [ids[1]]
+    assert route["routing_status"] == "pending" and not route["approved"]
     features = (await client.get(geo, params=params)).json()["features"]
     assert [f["properties"]["id"] for f in features] == [ids[1]]
     assert [
@@ -171,14 +180,16 @@ async def test_worker_recalculates_and_discards_obsolete_responses(
     monkeypatch.setattr(jobs.MapboxWalking, "calculate_pedestrian_path", walking)
     assert (await current())["routing_status"] == "pending"
     assert await rebuild() == 0
-    assert await queue.fetch_and_process_next()
-    assert not calls  # The two-photo job was superseded before pickup.
-    assert await queue.fetch_and_process_next()
+    for _ in range(3):
+        assert await queue.fetch_and_process_next()
+        if calls:
+            break
     route = await current()
     assert (
         route["source_ids"] == [ids[0], ids[2]] and not route["geometry"]["coordinates"]
     )
-    assert await queue.fetch_and_process_next()
+    while await queue.fetch_and_process_next():
+        pass
     route = await current()
     assert len(calls) == 2 and len(calls[0]) == 5 and len(calls[1]) == 4
     assert calls[1][0] == calls[1][-1] == HOTEL_POSITION[::-1]
@@ -216,9 +227,47 @@ async def test_worker_recalculates_and_discards_obsolete_responses(
     assert (await current())["source_positions"][-1][0] == -46.36
     assert (await current())["routing_status"] == "ready"
 
-    moved = await client.patch("/api/v1/photos/" + ids[2], json={"travel_day": 2})
+    moved = await client.patch("/api/v1/photos/" + ids[2], json={"travel_day": 7})
     assert moved.status_code == 200
-    assert (
-        await client.get("/api/v1/routes", params={"team_id": params["team_id"]})
-    ).json() == []
+    assert await queue.fetch_and_process_next()
+    assert await queue.fetch_and_process_next()
     assert not await queue.fetch_and_process_next()
+    first_day, last_day = (
+        await client.get("/api/v1/routes", params={"team_id": params["team_id"]})
+    ).json()
+    assert first_day["source_ids"] == [ids[0]] and first_day["hotel_loop"]
+    assert first_day["geometry"]["coordinates"][0] == list(HOTEL_POSITION)
+    assert first_day["geometry"]["coordinates"][-1] == list(HOTEL_POSITION)
+    assert last_day["source_ids"] == [ids[2]] and not last_day["hotel_loop"]
+    assert last_day["hotel_departure"]
+    assert last_day["geometry"]["coordinates"][0] == list(HOTEL_POSITION)
+    assert last_day["geometry"]["coordinates"][-1] == [-46.36, -23.93]
+
+    stop = {"photo_id": ids[2], "position": [-46.36, -23.93]}
+    hotel = {"photo_id": None, "position": HOTEL_POSITION}
+    revision = {
+        "source_ids": [ids[2]],
+        "stops": [hotel, stop],
+        "paths": [[HOTEL_POSITION, stop["position"]]],
+        "provider": "local-fallback",
+    }
+    last_day_params = {**params, "travel_day": 7}
+    assert (
+        await client.post(
+            "/api/v1/routes/revisions",
+            params=last_day_params,
+            json={
+                **revision,
+                "stops": [hotel, stop, hotel],
+                "paths": [[HOTEL_POSITION, stop["position"], HOTEL_POSITION]],
+            },
+        )
+    ).status_code == 422
+    assert (
+        await client.post(
+            "/api/v1/routes/revisions", params=last_day_params, json=revision
+        )
+    ).status_code == 200
+    assert (await client.post("/api/v1/routes/rebuild", params=last_day_params)).json()[
+        "rebuilt"
+    ] == 0

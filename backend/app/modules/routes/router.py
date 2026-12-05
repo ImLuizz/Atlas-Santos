@@ -6,6 +6,7 @@ from app.modules.auth.models import User
 from app.modules.routes.models import Route
 from app.modules.routes.service import (
     HOTEL_POSITION,
+    RETURN_TRIP_DAY,
     RouteResponse,
     current_routes,
     eligible_photos,
@@ -53,7 +54,7 @@ async def approve(
     positions = {p.id: (p.longitude, p.latitude) for p in photos}
     recorded = [s for s in payload.stops if s.photo_id is not None]
     if (
-        len(photos) < 2
+        not photos
         or payload.source_ids != [p.id for p in photos]
         or len(recorded) != len(photos)
         or {s.photo_id for s in recorded} != set(positions)
@@ -66,17 +67,19 @@ async def approve(
         if stop.split_after:
             segments.append([])
     segments = [part for part in segments if len(part) > 1]
+    start, finish = payload.stops[0], payload.stops[-1]
+    return_to_hotel = travel_day != RETURN_TRIP_DAY
     if (
-        any(
-            stop.photo_id is not None or stop.position != HOTEL_POSITION
-            for stop in (payload.stops[0], payload.stops[-1])
-        )
-        or payload.stops[0].split_after
-        or payload.stops[-2].split_after
+        start.photo_id is not None
+        or start.position != HOTEL_POSITION
+        or start.split_after
     ):
-        raise HTTPException(
-            422, "O percurso deve começar e terminar no Hotel Atlântico."
-        )
+        raise HTTPException(422, "O percurso deve começar no Hotel Atlântico.")
+    hotel_finish = finish.photo_id is None and finish.position == HOTEL_POSITION
+    if return_to_hotel and (not hotel_finish or payload.stops[-2].split_after):
+        raise HTTPException(422, "O percurso deve terminar no Hotel Atlântico.")
+    if not return_to_hotel and hotel_finish:
+        raise HTTPException(422, "O percurso do dia 11 não inclui retorno ao hotel.")
     if len(segments) != len(payload.paths) or (
         payload.provider == "local-fallback" and segments != payload.paths
     ):
@@ -91,7 +94,8 @@ async def approve(
             provider_name=payload.provider,
             estimated_distance_meters=route_distance(payload.paths),
             geometry={
-                "hotel_loop": True,
+                "hotel_departure": True,
+                "hotel_loop": return_to_hotel,
                 "sources": sources(photos),
                 "paths": payload.paths,
                 "stops": [s.model_dump() for s in payload.stops],

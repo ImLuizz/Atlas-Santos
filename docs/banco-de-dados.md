@@ -107,9 +107,9 @@ No PostgreSQL, a curadoria usa os valores `PENDING`, `APPROVED`, `REJECTED` e `R
 
 ### Mapa e percursos · RF005–RF009 e RF026–RF028
 
-A viagem ocorreu de 5 a 11 de outubro de 2026. O recorte de consulta é **equipe + dia da viagem**. `captured_at` registra o momento da foto; `created_at` registra seu cadastro. O percurso deve ordenar os registros pelo momento da captura, considerar aprovação e localização autorizada e conectar os pontos por caminhos prováveis a pé. Com um único ponto válido, o mapa ainda pode exibir o marcador.
+A viagem ocorreu de 5 a 11 de outubro de 2026. O recorte de consulta é **equipe + dia da viagem**. `captured_at` registra o momento da foto e `created_at` registra seu cadastro. A partir de uma foto aprovada com localização autorizada, o sistema estima o caminho pelas ruas, saindo do Hotel Atlântico e passando pelos registros em ordem de captura. De 5 a 10 de outubro, o percurso inclui o retorno ao hotel. No dia 11, termina na última parada registrada, no dia da volta para Araraquara.
 
-`routes.geometry` armazena a geometria em JSON; `provider_name` identifica a origem do cálculo e a distância é expressa em metros. O GeoJSON usa a ordem **longitude, latitude**. O protótipo do backend conecta pontos por segmentos retos. O roteamento a pé e a atualização dos trajetos após mudanças nas fotos ainda exigem integração (RNF011, RNF023–RNF024).
+`routes.geometry` armazena a geometria em JSON. `provider_name` identifica a origem do cálculo e a distância é expressa em metros. O GeoJSON usa a ordem **longitude, latitude**. O worker recalcula os trajetos automáticos pelo Mapbox quando mudam os registros usados no percurso (RNF011, RNF023–RNF024).
 
 ### IA, síntese e exportação · RF023–RF025 e RF029–RF036
 
