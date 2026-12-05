@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { parseNumber, readDms } from "./coordinates";
 import "./coordinates.css";
 
 const axes = [
@@ -22,11 +23,6 @@ function toDms(value) {
   };
 }
 
-function parseNumber(value) {
-  const text = value.trim().replace("−", "-").replace(",", ".");
-  return /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(text) ? Number(text) : NaN;
-}
-
 function readAxis(group, axis, format) {
   const field = (part) => group.querySelector('[data-part="' + part + '"]');
   if (format === "decimal") {
@@ -45,25 +41,8 @@ function readAxis(group, axis, format) {
   const degrees = parseNumber(field("degrees").value);
   const minutes = parseNumber(field("minutes").value);
   const seconds = parseNumber(field("seconds").value);
-  if (!Number.isInteger(degrees) || degrees < 0 || degrees > axis.limit) {
-    return {
-      input: field("degrees"),
-      message: "Informe graus inteiros de 0 a " + axis.limit + ".",
-    };
-  }
-  if (!Number.isInteger(minutes) || minutes < 0 || minutes >= 60) {
-    return { input: field("minutes"), message: "Informe minutos inteiros de 0 a 59." };
-  }
-  if (!Number.isFinite(seconds) || seconds < 0 || seconds >= 60) {
-    return { input: field("seconds"), message: "Informe segundos de 0 até menos de 60." };
-  }
-  const magnitude = degrees + minutes / 60 + seconds / 3600;
-  if (magnitude > axis.limit) {
-    return {
-      input: field("degrees"),
-      message: "Neste limite, minutos e segundos devem ser zero.",
-    };
-  }
+  const { magnitude, part, message } = readDms(degrees, minutes, seconds, axis.limit);
+  if (part) return { input: field(part), message };
   return { value: magnitude * Number(field("direction").value) };
 }
 

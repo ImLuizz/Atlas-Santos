@@ -29,6 +29,49 @@
   gap: 0.75rem;
   margin: 1rem 0;
 }
+.photo-upload-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.photo-work .atlas-heading:has(.photo-upload-buttons) {
+  flex-wrap: wrap;
+}
+.photo-batch {
+  width: min(42rem, calc(100vw - 2rem));
+}
+.photo-batch p,
+.photo-batch h3,
+.photo-batch a[download],
+.photo-batch small {
+  display: block;
+  margin-top: 0.45rem;
+}
+.photo-batch a[download] {
+  color: var(--green);
+  text-decoration: underline;
+}
+.photo-batch [role="alert"] {
+  color: #9c3723;
+}
+.batch-rows {
+  display: grid;
+  gap: 0.5rem;
+  max-height: 38svh;
+  overflow-y: auto;
+  margin-block: 0.75rem;
+}
+.batch-rows li {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.batch-rows small {
+  margin: 0;
+}
 .photo-work .photo-count,
 .photo-work small {
   color: var(--muted);

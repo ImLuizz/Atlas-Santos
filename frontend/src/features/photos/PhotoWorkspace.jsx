@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { apiFetch } from "../../lib/api-client";
 import "./photos.css";
 import Review from "./Review";
+import PhotoBatchDialog from "./PhotoBatchDialog";
 import CoordinateFields, { readCoordinates } from "./CoordinateFields";
 import { photoPath, photoTitle, photoImage, Loaded } from "../atlas/Screen";
 
@@ -167,6 +168,7 @@ export default function PhotoWorkspace({ view, account, onSessionExpired }) {
   const [photos, setPhotos] = useState(null);
   const [themes, setThemes] = useState([]);
   const [upload, setUpload] = useState(false);
+  const [batch, setBatch] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState(false);
@@ -247,18 +249,29 @@ export default function PhotoWorkspace({ view, account, onSessionExpired }) {
           </p>
           <h1>{titles[view]}</h1>
         </div>
-        {view === "mine" && photos && !upload && (
-          <button
-            className="primary"
-            disabled={photos.length >= account.photo_quota}
-            onClick={() => {
-              setUpload(true);
-              setNotice("");
-              setError("");
-            }}
-          >
-            Enviar fotografias
-          </button>
+        {view === "mine" && photos && !upload && !batch && (
+          <div className="photo-upload-buttons">
+            <button
+              className="primary"
+              disabled={photos.length >= account.photo_quota}
+              onClick={() => {
+                setUpload(true);
+                setNotice("");
+                setError("");
+              }}
+            >
+              Enviar fotografias
+            </button>
+            <button
+              disabled={photos.length >= account.photo_quota}
+              onClick={() => setBatch("upload")}
+            >
+              Enviar em lote
+            </button>
+            {photos.length > 0 && (
+              <button onClick={() => setBatch("coordinates")}>Coordenadas em lote</button>
+            )}
+          </div>
         )}
       </header>
       {view === "mine" && photos && (
@@ -268,6 +281,23 @@ export default function PhotoWorkspace({ view, account, onSessionExpired }) {
       )}
       {notice && <p role="status">{notice}</p>}
       {error && !upload && <p role="alert">{error}</p>}
+      {view === "mine" && batch && photos && (
+        <PhotoBatchDialog
+          mode={batch}
+          photos={photos}
+          remaining={Math.max(0, account.photo_quota - photos.length)}
+          onClose={() => setBatch(null)}
+          onSessionExpired={onSessionExpired}
+          onPhoto={(saved) => {
+            setPhotos((current) => {
+              const entries = current ?? [];
+              return entries.some((photo) => photo.id === saved.id)
+                ? entries.map((photo) => (photo.id === saved.id ? saved : photo))
+                : [saved, ...entries];
+            });
+          }}
+        />
+      )}
       {loadError ? (
         <div role="alert">
           Não foi possível carregar as fotografias.{" "}
