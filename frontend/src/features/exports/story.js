@@ -1,5 +1,6 @@
 import { config } from "../../lib/config";
-import { dayPaths, geoPhotos } from "../atlas/geometry";
+import { dayRoutePaths, geoPhotos } from "../atlas/geometry";
+import { dayColors, hotelPosition } from "../atlas/trip";
 
 const map = { x: 64, y: 456, width: 952, height: 1136 };
 
@@ -79,7 +80,7 @@ async function loadBasemap({ longitude, latitude, zoom }) {
   }
 }
 
-function drawAtlasMap(ctx, points, paths, frame, basemap) {
+function drawAtlasMap(ctx, points, segments, frame, basemap) {
   ctx.save();
   ctx.beginPath();
   ctx.roundRect(map.x, map.y, map.width, map.height, [32, 32, 0, 0]);
@@ -94,7 +95,7 @@ function drawAtlasMap(ctx, points, paths, frame, basemap) {
 
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
-  for (const path of paths) {
+  for (const { day, points: path } of segments) {
     ctx.beginPath();
     path.forEach((point, i) => {
       const [x, y] = frame.position(point);
@@ -104,7 +105,7 @@ function drawAtlasMap(ctx, points, paths, frame, basemap) {
     ctx.strokeStyle = "#fff9e9";
     ctx.lineWidth = 17;
     ctx.stroke();
-    ctx.strokeStyle = "#126954";
+    ctx.strokeStyle = "rgb(" + dayColors[day - 1].join(",") + ")";
     ctx.lineWidth = 10;
     ctx.stroke();
   }
@@ -119,6 +120,16 @@ function drawAtlasMap(ctx, points, paths, frame, basemap) {
     ctx.lineWidth = 4;
     ctx.stroke();
   }
+  const [hotelX, hotelY] = frame.position(hotelPosition);
+  ctx.beginPath();
+  ctx.arc(hotelX, hotelY, 17, 0, Math.PI * 2);
+  ctx.fillStyle = "#173b4b";
+  ctx.fill();
+  ctx.fillStyle = "#fff9e9";
+  ctx.font = "bold 19px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("H", hotelX, hotelY);
   ctx.restore();
 }
 
@@ -130,8 +141,11 @@ export async function makeStory(team, day, photos, routes) {
   const records = geoPhotos(photos);
   if (!records.length) throw new Error("Sem registros no mapa");
   const points = records.map((p) => [p.longitude, p.latitude]);
-  const paths = dayPaths(records, routes);
-  const frame = mapFrame(points, paths);
+  const segments = dayRoutePaths(records, routes);
+  const frame = mapFrame(
+    [...points, hotelPosition],
+    segments.map((segment) => segment.points)
+  );
   const basemap = await loadBasemap(frame);
 
   const canvas = document.createElement("canvas");
@@ -153,18 +167,30 @@ export async function makeStory(team, day, photos, routes) {
   ctx.font = "34px system-ui, sans-serif";
   ctx.fillText(team.name + "  ·  " + storyPeriod(day), 64, 420, 950);
 
-  drawAtlasMap(ctx, points, paths, frame, basemap);
+  drawAtlasMap(ctx, points, segments, frame, basemap);
   basemap?.close();
 
   ctx.fillStyle = "#c8dfd2";
   ctx.font = "27px system-ui, sans-serif";
-  const legend = paths.length
+  const legend = segments.length
     ? "Percursos estimados da equipe"
     : "Locais registrados pela equipe";
   ctx.fillText(basemap ? legend : legend + "  ·  Mapa esquemático", 64, 1649);
+  ctx.font = "23px system-ui, sans-serif";
+  ctx.fillText("H · Hotel Atlântico, partida e chegada", 64, 1690);
+  const dates = [...new Set(segments.map((segment) => segment.day))].sort();
+  if (!day) {
+    dates.forEach((date, index) => {
+      const x = 64 + index * 135;
+      ctx.fillStyle = "rgb(" + dayColors[date - 1].join(",") + ")";
+      ctx.fillRect(x, 1728, 25, 8);
+      ctx.fillStyle = "#c8dfd2";
+      ctx.fillText(date + 4 + " out.", x + 33, 1741);
+    });
+  }
   if (!basemap && routes.some((route) => route.provider_name === "mapbox/walking")) {
     ctx.font = "21px system-ui, sans-serif";
-    ctx.fillText("Percursos © Mapbox / © OpenStreetMap", 64, 1690);
+    ctx.fillText("Percursos © Mapbox / © OpenStreetMap", 64, 1780);
   }
 
   return new Promise((resolve, reject) => {

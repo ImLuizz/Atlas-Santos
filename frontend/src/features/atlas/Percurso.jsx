@@ -12,16 +12,51 @@ import { apiFetch } from "../../lib/api-client";
 import { walkingSuggestion } from "./walking";
 const SantosMap = React.lazy(() => import("./SantosMap"));
 
-import { geoPhotos, dayPaths, matchingRoute } from "./geometry";
+import { geoPhotos, dayRoutePaths, matchingRoute } from "./geometry";
+import { dayColors, hotelName, hotelPosition, tripTime } from "./trip";
 export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
   const routes = useResource(
     "/api/v1/routes" + queryTeam(team, day ? Number(day) - 4 : ""),
     onSessionExpired,
     true
   );
+  const segments = dayRoutePaths(photos, routes.data);
+  const days = [...new Set(segments.map((segment) => segment.day))].sort();
+  const timeline = day ? geoPhotos(photos) : [];
   return (
     <>
-      <SantosMap photos={photos} paths={dayPaths(photos, routes.data)} teamName={team.name} />
+      <SantosMap
+        photos={photos}
+        routeSegments={segments}
+        orderedPhotos={timeline}
+        showHotel
+        teamName={team.name}
+      />
+      <div className="route-day-legend">
+        <span>H · {hotelName}, partida e chegada</span>
+        {!day &&
+          days.map((date) => (
+            <span key={date}>
+              <i
+                style={{ backgroundColor: "rgb(" + dayColors[date - 1].join(",") + ")" }}
+              />
+              {date + 4} de outubro
+            </span>
+          ))}
+      </div>
+      {timeline.length > 0 && (
+        <section className="route-timeline" aria-label="Horários dos registros">
+          <h2>Horários dos registros</h2>
+          <ol>
+            {timeline.map((photo) => (
+              <li key={photo.id}>
+                <strong>{tripTime(photo.captured_at) || "Sem horário"}</strong>{" "}
+                {photoTitle(photo)}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       {routes.data?.some((r) => r.routing_status === "pending") && (
         <p role="status">Calculando o percurso pelas ruas…</p>
       )}
@@ -103,6 +138,33 @@ function sections(stops) {
   }
   return paths.filter((path) => path.length > 1);
 }
+const hotelStops = [
+  {
+    id: "hotel-start",
+    label: hotelName + " · Partida",
+    position: hotelPosition,
+    manual: true,
+    fixed: true,
+  },
+  {
+    id: "hotel-end",
+    label: hotelName + " · Chegada",
+    position: hotelPosition,
+    manual: true,
+    fixed: true,
+  },
+];
+
+function withHotel(stops) {
+  return [
+    hotelStops[0],
+    ...stops.map((stop, i) =>
+      i === stops.length - 1 ? { ...stop, split: false } : stop
+    ),
+    hotelStops[1],
+  ];
+}
+
 function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }) {
   const original = useMemo(
     () =>
@@ -110,21 +172,27 @@ function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }
         id: p.id,
         label: photoTitle(p),
         position: [p.longitude, p.latitude],
+        time: tripTime(p.captured_at),
       })),
     [photos]
   );
   const [stops, setStops] = useState(() =>
-      saved?.approved
-        ? saved.stops.map((s) => ({
-            ...original.find((p) => p.id === s.photo_id),
-            id: s.photo_id || crypto.randomUUID(),
-            label:
-              original.find((p) => p.id === s.photo_id)?.label || "Ponto intermediário",
-            manual: !s.photo_id,
-            position: s.position,
-            split: s.split_after,
-          }))
-        : original
+      original.length >= 2
+        ? withHotel(
+            saved?.approved
+              ? (saved.hotel_loop ? saved.stops.slice(1, -1) : saved.stops).map((s) => ({
+                  ...original.find((p) => p.id === s.photo_id),
+                  id: s.photo_id || crypto.randomUUID(),
+                  label:
+                    original.find((p) => p.id === s.photo_id)?.label ||
+                    "Ponto intermediário",
+                  manual: !s.photo_id,
+                  position: s.position,
+                  split: s.split_after,
+                }))
+              : original
+          )
+        : []
     ),
     [adding, setAdding] = useState(false),
     [message, setMessage] = useState("");
@@ -132,7 +200,9 @@ function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }
   const [manualSuggestion, setSuggestion] = useState(null);
   const [loading, setLoading] = useState(false);
   const savedWalking =
-    saved?.provider_name === "mapbox/walking" && saved.routing_status === "ready";
+    saved?.hotel_loop &&
+    saved.provider_name === "mapbox/walking" &&
+    saved.routing_status === "ready";
   const suggestion =
     manualSuggestion ||
     (!edited && savedWalking
@@ -155,7 +225,7 @@ function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }
     setLoading(false);
     setSuggestion(null);
     setMessage("");
-    setStops(next);
+    setStops(withHotel(next.slice(1, -1)));
   }
   async function suggest() {
     active.current?.abort();
@@ -185,7 +255,7 @@ function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }
       <div className="route-actions">
         <button
           onClick={() => {
-            updateStops(original);
+            updateStops(withHotel(original));
             setMessage(
               "Sequência reconstruída a partir das fotografias com localização autorizada."
             );
@@ -197,7 +267,7 @@ function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }
         <button disabled={loading || !sections(stops).length} onClick={suggest}>
           {loading ? "Consultando ruas…" : "Solicitar sugestão pedestre"}
         </button>
-        <button disabled={!original.length} onClick={() => setAdding(!adding)}>
+        <button disabled={original.length < 2} onClick={() => setAdding(!adding)}>
           {adding ? "Cancelar ponto" : "Adicionar ponto intermediário"}
         </button>
         <button
@@ -280,24 +350,26 @@ function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }
       )}
       {approval.feedback}
       {adding && (
-        <p role="status">Clique no mapa para inserir o ponto no fim do percurso.</p>
+        <p role="status">Clique no mapa para inserir o ponto antes da chegada.</p>
       )}
       {message && <p role="status">{message}</p>}
       <SantosMap
         photos={photos}
+        showHotel
         teamName={team.name}
         paths={suggestion?.paths || (edited || saved?.approved ? sections(stops) : [])}
         onMapClick={
           adding
             ? (position) => {
                 updateStops([
-                  ...stops,
+                  ...stops.slice(0, -1),
                   {
                     id: crypto.randomUUID(),
                     label: "Ponto intermediário",
                     position,
                     manual: true,
                   },
+                  hotelStops[1],
                 ]);
                 setAdding(false);
               }
@@ -322,45 +394,48 @@ function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }
       </p>
       {stops.length === 0 ? (
         <p className="photo-empty">
-          Nenhuma fotografia com localização autorizada neste dia.
+          O percurso precisa de duas fotografias com localização autorizada neste dia.
         </p>
       ) : (
         <ol className="table-list">
           {stops.map((s, i) => (
             <li key={s.id}>
               <strong>{s.label}</strong>
-              <div className="route-actions">
-                <button
-                  aria-label={"Subir " + s.label}
-                  disabled={i === 0}
-                  onClick={() => swap(i, i - 1)}
-                >
-                  ↑
-                </button>
-                <button
-                  aria-label={"Descer " + s.label}
-                  disabled={i === stops.length - 1}
-                  onClick={() => swap(i, i + 1)}
-                >
-                  ↓
-                </button>
-                {i < stops.length - 1 && (
+              {s.time && <small>{s.time}</small>}
+              {!s.fixed && (
+                <div className="route-actions">
                   <button
-                    onClick={() =>
-                      updateStops(
-                        stops.map((x) => (x === s ? { ...x, split: !s.split } : x))
-                      )
-                    }
+                    aria-label={"Subir " + s.label}
+                    disabled={i === 1}
+                    onClick={() => swap(i, i - 1)}
                   >
-                    {s.split ? "Unir trechos" : "Separar após"}
+                    ↑
                   </button>
-                )}
-                {s.manual && (
-                  <button onClick={() => updateStops(stops.filter((x) => x !== s))}>
-                    Remover ponto
+                  <button
+                    aria-label={"Descer " + s.label}
+                    disabled={i === stops.length - 2}
+                    onClick={() => swap(i, i + 1)}
+                  >
+                    ↓
                   </button>
-                )}
-              </div>
+                  {i < stops.length - 2 && (
+                    <button
+                      onClick={() =>
+                        updateStops(
+                          stops.map((x) => (x === s ? { ...x, split: !s.split } : x))
+                        )
+                      }
+                    >
+                      {s.split ? "Unir trechos" : "Separar após"}
+                    </button>
+                  )}
+                  {s.manual && (
+                    <button onClick={() => updateStops(stops.filter((x) => x !== s))}>
+                      Remover ponto
+                    </button>
+                  )}
+                </div>
+              )}
             </li>
           ))}
         </ol>

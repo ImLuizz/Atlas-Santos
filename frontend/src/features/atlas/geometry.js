@@ -12,6 +12,10 @@ export function geoPhotos(photos) {
     .sort((a, b) => captureTime(a) - captureTime(b) || a.id.localeCompare(b.id));
 }
 export function dayPaths(photos, routes = []) {
+  return dayRoutePaths(photos, routes).map(({ points }) => points);
+}
+
+export function dayRoutePaths(photos, routes = []) {
   const days = new Map();
   for (const photo of geoPhotos(photos)) {
     if (!photo.travel_day) continue;
@@ -22,11 +26,12 @@ export function dayPaths(photos, routes = []) {
   return [...days.values()].flatMap((items) => {
     if (items.length < 2) return [];
     const match = matchingRoute(items, routes);
-    if (match)
-      return match.geometry.type === "LineString"
+    if (!match) return [];
+    const paths =
+      match.geometry.type === "LineString"
         ? [match.geometry.coordinates]
         : match.geometry.coordinates;
-    return [];
+    return paths.map((points) => ({ day: match.travel_day, points }));
   });
 }
 

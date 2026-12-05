@@ -5,6 +5,7 @@ from app.modules.auth.dependencies import get_current_user, require_team_captain
 from app.modules.auth.models import User
 from app.modules.routes.models import Route
 from app.modules.routes.service import (
+    HOTEL_POSITION,
     RouteResponse,
     current_routes,
     eligible_photos,
@@ -65,6 +66,17 @@ async def approve(
         if stop.split_after:
             segments.append([])
     segments = [part for part in segments if len(part) > 1]
+    if (
+        any(
+            stop.photo_id is not None or stop.position != HOTEL_POSITION
+            for stop in (payload.stops[0], payload.stops[-1])
+        )
+        or payload.stops[0].split_after
+        or payload.stops[-2].split_after
+    ):
+        raise HTTPException(
+            422, "O percurso deve começar e terminar no Hotel Atlântico."
+        )
     if len(segments) != len(payload.paths) or (
         payload.provider == "local-fallback" and segments != payload.paths
     ):
@@ -79,6 +91,7 @@ async def approve(
             provider_name=payload.provider,
             estimated_distance_meters=route_distance(payload.paths),
             geometry={
+                "hotel_loop": True,
                 "sources": sources(photos),
                 "paths": payload.paths,
                 "stops": [s.model_dump() for s in payload.stops],

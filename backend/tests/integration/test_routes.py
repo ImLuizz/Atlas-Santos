@@ -2,7 +2,28 @@ from io import BytesIO
 
 from app.core.config import settings
 from app.modules.auth.seed import seed_accounts
+from app.modules.routes.jobs import extend_revision
+from app.modules.routes.service import HOTEL_POSITION
 from PIL import Image
+
+
+async def test_hotel_preserves_previous_manual_route():
+    positions = [[-46.33, -23.93], [-46.34, -23.94]]
+    stops = [
+        {"photo_id": str(i), "position": point, "split_after": False}
+        for i, point in enumerate(positions)
+    ]
+    geometry, distance, provider = await extend_revision(
+        {
+            "provider": "local-fallback",
+            "geometry": {"stops": stops, "paths": [positions]},
+        }
+    )
+    assert geometry["paths"] == [
+        [list(HOTEL_POSITION), *positions, list(HOTEL_POSITION)]
+    ]
+    assert geometry["stops"][1:-1] == stops
+    assert distance > 0 and provider == "local-fallback"
 
 
 async def test_approved_route_is_invalidated_after_withdrawal(
@@ -44,9 +65,14 @@ async def test_approved_route_is_invalidated_after_withdrawal(
     payload = {
         "source_ids": ids,
         "stops": [
-            {"photo_id": i, "position": p} for i, p in zip(ids, positions, strict=True)
+            {"photo_id": None, "position": HOTEL_POSITION},
+            *(
+                {"photo_id": i, "position": p}
+                for i, p in zip(ids, positions, strict=True)
+            ),
+            {"photo_id": None, "position": HOTEL_POSITION},
         ],
-        "paths": [positions],
+        "paths": [[HOTEL_POSITION, *positions, HOTEL_POSITION]],
         "provider": "local-fallback",
     }
     assert (
@@ -154,7 +180,9 @@ async def test_worker_recalculates_and_discards_obsolete_responses(
     )
     assert await queue.fetch_and_process_next()
     route = await current()
-    assert len(calls) == 2 and len(calls[0]) == 3 and len(calls[1]) == 2
+    assert len(calls) == 2 and len(calls[0]) == 5 and len(calls[1]) == 4
+    assert calls[1][0] == calls[1][-1] == HOTEL_POSITION[::-1]
+    assert route["hotel_loop"]
     assert route["routing_status"] == "ready" and not route["approved"]
     assert route["estimated_distance_meters"] == 900
     features = (await client.get("/api/v1/exports/geojson", params=params)).json()[

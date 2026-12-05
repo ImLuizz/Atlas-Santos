@@ -45,6 +45,8 @@ Para manter a coerência e o cuidado com o conteúdo publicado, cada envio passa
 ### 3. Mapa interativo e reconstrução de percursos
 As fotografias aprovadas cuja localização foi autorizada pelo autor passam a aparecer como marcadores no mapa interativo de Santos, filtrável por dia da viagem e por tema. Quando há dois ou mais registros localizados no mesmo dia, a plataforma estima automaticamente o **percurso provável percorrido a pé** pelas ruas, seguindo a ordem cronológica das capturas. As equipes podem ainda revisar esse trajeto, inserir paradas intermediárias ou separar trechos antes de aprovar a versão final.
 
+O Hotel Atlântico é o ponto de partida e chegada dos percursos diários. Para conferir horários gravados pela versão antiga, execute `python -m app.modules.photos.repair_capture_times` no ambiente da API. A opção `--apply` aplica as correções compatíveis com os originais e verifica os percursos dos dias afetados.
+
 ### 4. Privacidade, conclusão coletiva e exportação
 Os arquivos originais enviados permanecem isolados em armazenamento privado, e todas as imagens exibidas ou exportadas têm seus metadados EXIF removidos para proteção dos participantes; caso uma foto tenha sua autorização de localização revogada ou seja retirada, os mapas e percursos são atualizados automaticamente.
 

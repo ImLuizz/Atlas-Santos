@@ -1,11 +1,16 @@
+from datetime import UTC, datetime
 from io import BytesIO
 from uuid import uuid4
 
 from app.core.config import settings
 from app.modules.auth.seed import seed_accounts
+from app.modules.photos.exif import exif_capture_time
+from app.modules.photos.models import Photo
+from app.modules.photos.repair_capture_times import repair
 from httpx import AsyncClient
 from PIL import Image
 from PIL.TiffImagePlugin import IFDRational
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 
 async def test_submission_curation_and_removal(
@@ -151,7 +156,32 @@ async def test_manual_coordinates_work_with_incomplete_exif(
     assert response.status_code == 200
     assert response.json()["latitude"] == -23.96
     assert response.json()["longitude"] == -46.33
-    assert response.json()["captured_at"].startswith("2026-10-05T12:00:00")
+    assert response.json()["captured_at"].startswith("2026-10-05T15:00:00")
+    uploaded = await db_session.get(Photo, response.json()["id"])
+    legacy = datetime(2026, 10, 5, 12, tzinfo=UTC)
+    uploaded.captured_at = legacy
+    uploaded.exif_private = {}
+    await db_session.commit()
+    monkeypatch.setattr(
+        "app.modules.photos.repair_capture_times.async_session_factory",
+        async_sessionmaker(db_session.bind, expire_on_commit=False),
+    )
+    await repair(apply=False)
+    await db_session.refresh(uploaded)
+    assert uploaded.captured_at.hour == 12
+    await repair(apply=True)
+    await repair(apply=True)
+    await db_session.refresh(uploaded)
+    assert uploaded.captured_at.hour == 15
+    assert uploaded.exif_private["capture_source"] == "exif"
+    exif[0x8769] = {36867: "2026:10:05 12:00:00", 36881: "-04:00"}
+    image = BytesIO()
+    Image.new("RGB", (8, 8)).save(image, "JPEG", exif=exif)
+    with Image.open(image) as original:
+        assert (
+            exif_capture_time(original.getexif()).isoformat()
+            == "2026-10-05T16:00:00+00:00"
+        )
 
 
 async def test_retrying_a_batch_upload_returns_the_same_photo(

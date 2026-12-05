@@ -10,6 +10,9 @@ from pydantic import BaseModel
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+# Hotel Atlântico, Gonzaga. OpenStreetMap way 234472637.
+HOTEL_POSITION = (-46.3332962, -23.9689478)
+
 
 class RouteResponse(BaseModel):
     team_id: str
@@ -22,6 +25,7 @@ class RouteResponse(BaseModel):
     routing_status: str
     approved: bool
     stops: list[dict]
+    hotel_loop: bool = False
 
 
 def route_distance(paths):
@@ -104,6 +108,7 @@ async def current_routes(db: AsyncSession, team_id=None, travel_day=None):
                 provider_name=route.provider_name if paths else "pending",
                 routing_status=status,
                 approved=approved,
+                hotel_loop=bool(paths and route.geometry.get("hotel_loop")),
                 stops=route.geometry["stops"] if approved else [],
                 source_ids=[p.id for p in photos],
                 source_positions=[(p.longitude, p.latitude) for p in photos],
@@ -133,17 +138,37 @@ def route_point(photo):
     return None
 
 
-async def invalidate_changed_day(db, before, photo):
+async def invalidate_changed_day(db, before, photo, *, preserve_approved=False):
     after = route_point(photo)
     if before == after:
         return
     for team, day in sorted({point[:2] for point in (before, after) if point}):
         await db.scalar(select(Team.id).where(Team.id == team).with_for_update())
         await db.flush()
-        await schedule_day(db, team, day, await eligible_photos(db, team, day))
+        photos = await eligible_photos(db, team, day)
+        if preserve_approved:
+            route = await db.scalar(
+                select(Route)
+                .where(Route.team_id == team, Route.travel_day == day)
+                .order_by(Route.updated_at.desc(), Route.id.desc())
+                .limit(1)
+            )
+            if (
+                route
+                and route.geometry.get("paths")
+                and not route.geometry.get("automatic")
+            ):
+                actual = sources(photos)
+                previous = route.geometry.get("sources", [])
+                if sorted(point[:3] for point in actual) == sorted(
+                    point[:3] for point in previous
+                ):
+                    route.geometry = {**route.geometry, "sources": actual}
+                    continue
+        await schedule_day(db, team, day, photos)
 
 
-async def schedule_day(db, team, day, photos):
+async def schedule_day(db, team, day, photos, previous=None):
     # The caller holds the team lock until the photo change and job commit together.
     await db.execute(
         delete(Route).where(Route.team_id == team, Route.travel_day == day)
@@ -151,13 +176,16 @@ async def schedule_day(db, team, day, photos):
     if len(photos) < 2:
         return
     generation = str(uuid4())
+    geometry = {"automatic": True, "sources": sources(photos)}
+    if previous:
+        geometry["previous_revision"] = previous
     db.add(
         Route(
             id=generation,
             team_id=team,
             travel_day=day,
             provider_name="mapbox/walking",
-            geometry={"automatic": True, "sources": sources(photos)},
+            geometry=geometry,
         )
     )
     db.add(
@@ -188,12 +216,20 @@ async def schedule_missing_days(db, team_id=None, travel_day=None):
             .order_by(Route.updated_at.desc(), Route.id.desc())
             .limit(1)
         )
+        previous = None
         if route and route.geometry.get("sources") == sources(photos):
             if route.geometry.get("paths"):
-                continue
+                if route.geometry.get("hotel_loop"):
+                    continue
+                if not route.geometry.get("automatic"):
+                    previous = {
+                        "geometry": route.geometry,
+                        "provider": route.provider_name,
+                    }
             job = await db.get(JobRecord, route.id)
             if job and job.status in (JobStatus.QUEUED, JobStatus.PROCESSING):
                 continue
-        await schedule_day(db, team, day, photos)
+            previous = previous or route.geometry.get("previous_revision")
+        await schedule_day(db, team, day, photos, previous)
         scheduled += 1
     return scheduled

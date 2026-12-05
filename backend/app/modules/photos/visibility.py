@@ -1,3 +1,5 @@
+from datetime import UTC
+
 from app.modules.auth.models import User, UserRole
 from app.modules.photos.models import Photo, PhotoStatus
 from app.modules.photos.schemas import PhotoResponse
@@ -6,6 +8,9 @@ from sqlalchemy import select
 
 def photo_response(photo: Photo) -> PhotoResponse:
     show_location = photo.status == PhotoStatus.APPROVED and photo.location_authorized
+    captured = photo.captured_at
+    if captured is not None and captured.utcoffset() is None:
+        captured = captured.replace(tzinfo=UTC)
     return PhotoResponse(
         id=photo.id,
         owner_id=photo.owner_id,
@@ -15,7 +20,7 @@ def photo_response(photo: Photo) -> PhotoResponse:
         reflection=photo.reflection,
         ai_description=photo.ai_description,
         rejection_reason=photo.rejection_reason,
-        captured_at=photo.captured_at,
+        captured_at=captured,
         latitude=photo.latitude if show_location else None,
         longitude=photo.longitude if show_location else None,
         travel_day=photo.travel_day,

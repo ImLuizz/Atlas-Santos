@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import { MapboxOverlay } from "@deck.gl/mapbox";
-import { ScatterplotLayer, PathLayer } from "@deck.gl/layers";
+import { ScatterplotLayer, PathLayer, TextLayer } from "@deck.gl/layers";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { config } from "../../lib/config";
 import { photoImage, photoPath, photoTitle, statusNames } from "./Screen";
+import { dayColors, hotelPosition } from "./trip";
 
 const santosView = {
   center: [config.map.defaultLng, config.map.defaultLat],
@@ -13,7 +14,37 @@ const santosView = {
   bearing: 0,
 };
 
-export default function SantosMap({ photos = [], paths = [], teamName, onMapClick }) {
+const empty = [];
+const hotelPoint = [hotelPosition];
+const routeColor = dayColors[0];
+
+function routeArrows(segments) {
+  return segments.flatMap(({ day, points }) => {
+    if (points.length < 2) return [];
+    const index = Math.floor((points.length - 1) / 2);
+    const [x, y] = points[index];
+    const [nextX, nextY] = points[index + 1];
+    if (x === nextX && y === nextY) return [];
+    const east = (nextX - x) * Math.cos((y * Math.PI) / 180);
+    return [
+      {
+        position: [(x + nextX) / 2, (y + nextY) / 2],
+        angle: (Math.atan2(nextY - y, east) * 180) / Math.PI,
+        color: dayColors[day - 1] || routeColor,
+      },
+    ];
+  });
+}
+
+export default function SantosMap({
+  photos = empty,
+  paths = empty,
+  routeSegments,
+  orderedPhotos = empty,
+  showHotel,
+  teamName,
+  onMapClick,
+}) {
   const overlayRef = useRef(null);
   const clickRef = useRef(onMapClick);
   clickRef.current = onMapClick;
@@ -128,6 +159,7 @@ export default function SantosMap({ photos = [], paths = [], teamName, onMapClic
     if (locatedPhotos.length && !framedPhotos.current) {
       const bounds = new mapboxgl.LngLatBounds();
       for (const p of locatedPhotos) bounds.extend([p.longitude, p.latitude]);
+      if (showHotel) bounds.extend(hotelPosition);
       mapRef.current.fitBounds(bounds, {
         padding: 48,
         maxZoom: santosView.zoom,
@@ -137,15 +169,28 @@ export default function SantosMap({ photos = [], paths = [], teamName, onMapClic
       });
       framedPhotos.current = true;
     }
+    const segments = routeSegments || paths.map((points) => ({ points }));
     overlayRef.current.setProps({
       layers: [
         new PathLayer({
           id: "percursos",
-          data: paths.filter((path) => path.length > 1),
-          getPath: (path) => path,
-          getColor: [17, 111, 103],
+          data: segments.filter(({ points }) => points.length > 1),
+          getPath: ({ points }) => points,
+          getColor: ({ day }) => dayColors[day - 1] || routeColor,
           widthUnits: "pixels",
           getWidth: 4,
+        }),
+        new TextLayer({
+          id: "sentido-do-percurso",
+          data: orderedPhotos.length ? routeArrows(segments) : empty,
+          getPosition: (arrow) => arrow.position,
+          getText: () => "→",
+          characterSet: ["→"],
+          getAngle: (arrow) => arrow.angle,
+          getColor: (arrow) => arrow.color,
+          getSize: 24,
+          getPixelOffset: [0, -9],
+          fontWeight: 700,
         }),
         new ScatterplotLayer({
           id: "fotografias",
@@ -164,9 +209,48 @@ export default function SantosMap({ photos = [], paths = [], teamName, onMapClic
             if (object) selectPhoto(object.id);
           },
         }),
+        new TextLayer({
+          id: "ordem-das-fotos",
+          data: orderedPhotos,
+          getPosition: (p) => [p.longitude, p.latitude],
+          getText: (_, { index }) => String(index + 1),
+          getColor: [18, 53, 65],
+          getSize: 13,
+          getPixelOffset: [0, -16],
+          fontWeight: 700,
+          background: true,
+          getBackgroundColor: [255, 255, 255, 230],
+          backgroundPadding: [3, 1],
+        }),
+        new ScatterplotLayer({
+          id: "hotel-atlantico",
+          data: showHotel ? hotelPoint : empty,
+          getPosition: (point) => point,
+          radiusUnits: "pixels",
+          getRadius: 11,
+          getFillColor: [23, 59, 75],
+        }),
+        new TextLayer({
+          id: "hotel-atlantico-rotulo",
+          data: showHotel ? hotelPoint : empty,
+          getPosition: (point) => point,
+          getText: () => "H",
+          getColor: [255, 255, 255],
+          getSize: 13,
+          fontWeight: 700,
+        }),
       ],
     });
-  }, [photos, paths, status, onMapClick, previewId]);
+  }, [
+    photos,
+    paths,
+    routeSegments,
+    orderedPhotos,
+    showHotel,
+    status,
+    onMapClick,
+    previewId,
+  ]);
 
   return (
     <div

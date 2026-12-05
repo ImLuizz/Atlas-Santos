@@ -120,6 +120,34 @@
 .atlas-map-layout {
   position: relative;
 }
+.route-day-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-block: 0.75rem;
+  font-size: 0.875rem;
+}
+.route-day-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.route-day-legend i {
+  width: 1.15rem;
+  height: 0.3rem;
+  border-radius: 1rem;
+}
+.route-timeline {
+  margin-block: 1rem;
+}
+.route-timeline h2 {
+  margin-bottom: 0.5rem;
+  font-weight: 650;
+}
+.route-timeline ol {
+  padding-left: 1.75rem;
+  list-style: decimal;
+}
 .map-photo-preview {
   position: relative;
   min-width: 0;

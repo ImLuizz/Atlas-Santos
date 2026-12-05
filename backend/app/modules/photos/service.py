@@ -7,7 +7,12 @@ from app.core.config import settings
 from app.db.audit import AuditLog
 from app.integrations.storage.provider import photo_storage
 from app.modules.auth.models import User, UserRole
-from app.modules.photos.exif import EXIF_ERRORS, exif_capture_time, exif_gps
+from app.modules.photos.exif import (
+    EXIF_ERRORS,
+    as_capture_utc,
+    exif_capture_time,
+    exif_gps,
+)
 from app.modules.photos.models import Photo, PhotoStatus
 from app.modules.photos.schemas import PhotoEdit
 from app.modules.photos.visibility import photo_response
@@ -101,11 +106,16 @@ async def upload_photo(
     captured = exif_capture_time(exif)
     if captured_at:
         try:
-            captured = datetime.fromisoformat(captured_at)
+            captured = as_capture_utc(datetime.fromisoformat(captured_at))
         except ValueError:
             raise HTTPException(
                 status_code=422, detail="Data de captura inválida."
             ) from None
+    if captured is not None:
+        exif_private = {
+            **(exif_private or {}),
+            "capture_source": "manual" if captured_at else "exif",
+        }
     await db.refresh(user, with_for_update=True)
     photo_id = (
         uuid5(NAMESPACE_URL, f"atlas-photo:{user.id}:{upload_id}").hex
@@ -185,6 +195,10 @@ async def edit_photo(photo_id: str, payload: PhotoEdit, db: AsyncSession, user: 
             status_code=403, detail="Você só pode editar seus próprios registros."
         )
     changes = payload.model_dump(exclude_unset=True)
+    if "captured_at" in changes:
+        if changes["captured_at"] is not None:
+            changes["captured_at"] = as_capture_utc(changes["captured_at"])
+        photo.exif_private = {**(photo.exif_private or {}), "capture_source": "manual"}
     location_fields = {"latitude", "longitude", "location_authorized"}
     if (
         changes
