@@ -1,67 +1,75 @@
-<p align="center">
-  <img src="docs/assets/atlas-santos.png" width="320" alt="Logotipo do Atlas Santos">
-</p>
+<div align="center">
+  <img src="docs/assets/atlas-santos.png" width="280" alt="Logotipo do Atlas Santos" />
 
-# Atlas Santos
+  <h1>Atlas Santos</h1>
 
-De 5 a 11 de outubro de 2026, **83 estudantes e 12 servidores do IFSP Campus Araraquara** participaram de um estudo do meio em Santos. O Atlas Santos nasceu para reunir as fotografias e reflexões dessa viagem. Cada equipe terá seu próprio atlas para contar o que observou e revisitar, dia a dia, os lugares por onde passou.
+  <p>
+    <a href="https://atlas-santos.vercel.app/">
+      <img src="https://img.shields.io/badge/Aplicação-Em_produção-28695d?style=for-the-badge" alt="Aplicação em produção" />
+    </a>
+    <img src="https://img.shields.io/badge/Frontend-React_%7C_Mapbox_%7C_deck.gl-173b4b?style=for-the-badge" alt="Frontend" />
+    <img src="https://img.shields.io/badge/Backend-FastAPI_%7C_PostgreSQL-173b4b?style=for-the-badge" alt="Backend" />
+  </p>
 
-**[Abrir o Atlas Santos](https://atlas-santos.vercel.app/) · [Consultar os requisitos](docs/requirements/requirements-summary.md) · [Diagrama do banco de dados](docs/banco-de-dados.md)**
+  <p>
+    <a href="https://atlas-santos.vercel.app/">Abrir o Atlas Santos</a> ·
+    <a href="docs/requirements/requirements-summary.md">Consultar os requisitos</a> ·
+    <a href="docs/banco-de-dados.md">Diagrama do banco de dados</a>
+  </p>
+</div>
 
-## O projeto
+---
 
-A proposta é que estudantes e servidores escolham suas fotos e possam escrever sobre elas no **Olhares sobre Santos**. Os capitães revisam os registros de suas equipes. No mapa, cada fotografia com localização ajuda a reconstruir um trecho provável do percurso a pé.
+## O que é o projeto
 
-## Como rodar no computador
+Entre os dias 5 e 11 de outubro de 2026, **83 estudantes e 12 servidores do IFSP Campus Araraquara** participaram de um estudo do meio em Santos (SP), vinculado à disciplina **Ecologias II**. Ao longo de sete dias em campo, diferentes grupos percorreram áreas históricas, portuárias e costeiras da cidade observando relações entre território, memória, ambiente e sociedade.
 
-Você precisa do **Docker com Compose v2.17 ou superior**. No Windows, abra o Docker Desktop em modo de contêineres Linux. Na pasta principal do repositório, execute:
+O **Atlas Santos** nasceu para evitar que o material produzido nessa vivência se perca em celulares e pastas pessoais após a viagem. A plataforma adota a ideia de **um atlas por equipe**: um espaço colaborativo onde fotografias, coordenadas geográficas e reflexões pedagógicas são reunidas, revisadas e transformadas em um registro visual e cartográfico de cada dia de atividade.
 
-```sh
-docker compose up --build
+---
+
+## Como o Atlas funciona na prática
+
+```text
+  [1. Registro]               [2. Curadoria]              [3. Mapa e percursos]       [4. Síntese e acervo]
+  Fotos, metadados EXIF  ──▶  Revisão pelos          ──▶  Trajetos a pé estimados ──▶ Conclusão da viagem,
+  e reflexões em campo        capitães da equipe          e pontos no mapa            Stories e exportações
 ```
 
-Na primeira execução, o Docker baixa as dependências, inicia o PostgreSQL e aplica as migrações. Quando o Vite estiver pronto, abra a [página local](http://localhost:5173). Se aparecer **“Serviço disponível.”**, a página conseguiu consultar a API e a API conseguiu acessar o banco.
+### 1. Envio de fotografias e *Olhares sobre Santos*
+Os participantes enviam suas fotos individualmente ou em lote (com apoio de planilhas CSV para preenchimento de coordenadas em massa). Sempre que disponível, o sistema lê data, hora e posição GPS dos metadados EXIF da imagem — permitindo também ajustes manuais em graus decimais ou graus, minutos e segundos. Junto da foto, é possível registrar uma legenda e responder a temas e perguntas orientadoras no módulo **Olhares sobre Santos**.
 
-As imagens do Compose ficam no volume privado `fotos`. Em homologação, configure `STORAGE_ENDPOINT_URL`, `STORAGE_BUCKET_NAME`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` e `STORAGE_REGION` no backend para usar o Railway Bucket. O bucket guarda os originais e as cópias sem EXIF que a API entrega após verificar a permissão.
+### 2. Curadoria em equipe e apoio editorial
+Para manter a coerência e o cuidado com o conteúdo publicado, cada envio passa pela revisão dos capitães da respectiva equipe, que podem aprovar o registro ou devolvê-lo com uma justificativa para ajustes. Como apoio opcional, o sistema também gera sugestões de descrição das imagens (via Google Gemini) a partir da foto e da reflexão do autor — sempre identificadas como rascunho e sujeitas à edição e aprovação humana antes de irem para o atlas.
 
-Para abrir o mapa, configure `VITE_MAPBOX_ACCESS_TOKEN` com seu token público do Mapbox em `frontend/.env.local`. Com Docker, execute `docker compose --env-file frontend/.env.local up --build`. Se usar o Vite diretamente, ele lê esse arquivo ao iniciar.
+### 3. Mapa interativo e reconstrução de percursos
+As fotografias aprovadas cuja localização foi autorizada pelo autor passam a aparecer como marcadores no mapa interativo de Santos, filtrável por dia da viagem e por tema. Quando há dois ou mais registros localizados no mesmo dia, a plataforma estima automaticamente o **percurso provável percorrido a pé** pelas ruas, seguindo a ordem cronológica das capturas. As equipes podem ainda revisar esse trajeto, inserir paradas intermediárias ou separar trechos antes de aprovar a versão final.
 
-O Compose prepara quatro contas no banco de desenvolvimento. Abra a [tela de acesso local](http://localhost:5173/login) e use a senha `Santos2026!`.
+### 4. Privacidade, conclusão coletiva e exportação
+Os arquivos originais enviados permanecem isolados em armazenamento privado, e todas as imagens exibidas ou exportadas têm seus metadados EXIF removidos para proteção dos participantes; caso uma foto tenha sua autorização de localização revogada ou seja retirada, os mapas e percursos são atualizados automaticamente.
 
-| Conta | Vínculo e função | Equipe |
-| --- | --- | --- |
-| `ana@atlas.test` | Estudante participante | Centro |
-| `marina@atlas.test` | Estudante e capitã | Centro |
-| `caio@atlas.test` | Servidor participante | Orla |
-| `admin@atlas.test` | Administração | Coordenação geral |
+Ao final da coleta, as reflexões aprovadas servem de base para uma **síntese coletiva da viagem** — elaborada em diálogo com as ideias do livro *Sonho Manifesto*, de Sidarta Ribeiro, e revisada pela coordenação antes da publicação. O acervo de cada grupo também pode ser compartilhado diretamente em cartões verticais (`1080×1920`) para Stories/Status ou exportado em **PDF**, **PNG**, **HTML** e **GeoJSON**.
 
-Para conferir o fluxo, entre como Ana e envie uma fotografia em **Minhas fotos**. Com a conta de Marina, abra **Gestão do grupo → Curadoria**, revise o registro e consulte a **Galeria**. Em **Percurso**, selecione o dia para conferir as fotografias com localização autorizada. Em **Administração**, a coordenação pode ajustar cotas, moderar registros e conferir um lote do IF-Arbitra. A confirmação do lote aguarda integração.
+---
 
-Com duas ou mais fotografias aprovadas e com localização autorizada, o worker consulta o Mapbox Directions no perfil pedestre, seguindo a ordem de captura. O mapa da equipe e as exportações passam a usar o traçado estimado pelas ruas. Alterar a localização, o horário, o dia ou a elegibilidade de uma foto dispara um novo cálculo para os dias afetados. Enquanto o cálculo está pendente ou indisponível, o atlas mostra os pontos disponíveis. A capitania pode ajustar as paradas e aprovar uma revisão em **Percurso**.
+## Tecnologias utilizadas
 
-Para executar fora do Compose, configure `MAPBOX_ACCESS_TOKEN` no ambiente do worker e inicie `python -m app.worker.main` com acesso ao mesmo banco da API. O token precisa permitir consultas ao Directions a partir do servidor. No Compose, o worker também aceita o token público de `frontend/.env.local` quando ele permite esse uso. Ao iniciar, o worker confere os dias já cadastrados e agenda os percursos que faltam.
-
-A API verifica a senha e envia um cookie HttpOnly. O banco guarda o hash do token, a validade e a revogação da sessão. A capitania é uma função vinculada à equipe. Estudantes e servidores podem ter a função de participante.
-
-Quem executa o backend diretamente deve aplicar `alembic upgrade head` na pasta `backend`. Com `ENVIRONMENT=development`, rode `python -m app.modules.auth.seed` para preparar as contas. Repetir o comando preserva senhas e vínculos existentes. Para HTTP local, use `COOKIE_SECURE=false`.
-
-| Componente | Onde trabalhar |
+| Camada | Stack |
 | --- | --- |
-| Interface · React, Vite e Tailwind CSS | [Código do frontend](frontend/) |
-| API · Python e FastAPI | [Código do backend](backend/) · [Documentação interativa local](http://localhost:8000/docs) |
-| Banco e tarefas em segundo plano · PostgreSQL e worker | [Migrações](backend/alembic/) · [Código do worker](backend/app/worker/) |
+| **Interface e Cartografia** | React, Vite, Tailwind CSS, Mapbox GL JS, deck.gl e jsPDF *(Vercel)* |
+| **API e Processamento** | Python, FastAPI, Pillow, ReportLab e worker assíncrono *(Railway)* |
+| **Banco e Armazenamento** | PostgreSQL, SQLAlchemy, Alembic e Railway Buckets (S3) |
+| **Integrações** | Mapbox Directions *(rotas a pé)* e Google Gemini *(sugestões de descrição)* |
 
-A interface e a API recarregam quando você edita o código. Para conferir a fila, que começa vazia, abra outro terminal na mesma pasta e rode:
-
-```sh
-docker compose exec worker python -m app.worker.main --single-pass
-```
-
-Para encerrar, pressione `Ctrl+C` no primeiro terminal e execute `docker compose down`. Os dados do PostgreSQL ficam guardados para a próxima execução.
+---
 
 ## Organização do repositório
 
-As telas de acesso, mapa e apresentação ficam em `frontend/src/features`. A API concentra o controle de sessão em `backend/app/modules/auth` e a consulta aos integrantes em `backend/app/modules/teams`.
+- [`frontend/`](frontend/) — aplicação web em React/Vite (`src/features/` concentra mapa, galeria, envio em lote, curadoria, exportações e administração).
+- [`backend/`](backend/) — API modular em FastAPI (`app/modules/`), integrações externas (`app/integrations/`), migrações (`alembic/`) e worker (`app/worker/`).
+- [`docs/`](docs/) — especificação completa de requisitos e modelagem do banco de dados.
+
+---
 
 ## Contribuidores
 
@@ -69,25 +77,25 @@ As telas de acesso, mapa e apresentação ficam em `frontend/src/features`. A AP
   <tr>
     <td align="center">
       <a href="https://github.com/Bernardo270408">
-        <img src="https://github.com/Bernardo270408.png" width="100" alt="Bernardo Marcelino"/><br />
+        <img src="https://github.com/Bernardo270408.png" width="96" alt="Bernardo Marcelino" /><br />
         <sub><b>Bernardo Marcelino</b></sub>
       </a>
     </td>
     <td align="center">
       <a href="https://github.com/ImLuizz">
-        <img src="https://github.com/ImLuizz.png" width="100" alt="Luiz Gabriel"/><br />
+        <img src="https://github.com/ImLuizz.png" width="96" alt="Luiz Gabriel" /><br />
         <sub><b>Luiz Gabriel</b></sub>
       </a>
     </td>
     <td align="center">
       <a href="https://github.com/Samuel-fernandesf">
-        <img src="https://github.com/Samuel-fernandesf.png" width="100" alt="Samuel Fernandes"/><br />
+        <img src="https://github.com/Samuel-fernandesf.png" width="96" alt="Samuel Fernandes" /><br />
         <sub><b>Samuel Fernandes</b></sub>
       </a>
     </td>
     <td align="center">
       <a href="https://github.com/YagorVitor">
-        <img src="https://github.com/YagorVitor.png" width="100" alt="Yagor Santos"/><br />
+        <img src="https://github.com/YagorVitor.png" width="96" alt="Yagor Santos" /><br />
         <sub><b>Yagor Santos</b></sub>
       </a>
     </td>
