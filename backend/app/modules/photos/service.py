@@ -1,3 +1,4 @@
+import logging
 from datetime import UTC, datetime
 from io import BytesIO
 
@@ -5,18 +6,60 @@ from app.core.config import settings
 from app.db.audit import AuditLog
 from app.integrations.storage.provider import photo_storage
 from app.modules.auth.models import User, UserRole
-from app.modules.photos.exif import exif_gps
+from app.modules.photos.exif import EXIF_ERRORS, exif_capture_time, exif_gps
 from app.modules.photos.models import Photo, PhotoStatus
 from app.modules.photos.schemas import PhotoEdit
 from app.modules.photos.visibility import photo_response
 from app.modules.routes.service import invalidate_changed_day, route_point
 from fastapi import HTTPException, UploadFile
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 MAX_IMAGE_SIZE = settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
+MAX_PREVIEW_EDGE = 2560
+logger = logging.getLogger(__name__)
+
+
+def read_photo(content: bytes) -> tuple[Image.Exif, bytes]:
+    try:
+        with Image.open(BytesIO(content)) as source:
+            if source.format not in ALLOWED_FORMATS:
+                raise HTTPException(
+                    status_code=415, detail="Use uma fotografia JPG, PNG ou WebP."
+                )
+            source.verify()
+        with Image.open(BytesIO(content)) as source:
+            # For large JPEGs, thumbnail uses the decoder's reduced-size mode.
+            source.thumbnail((MAX_PREVIEW_EDGE, MAX_PREVIEW_EDGE))
+            try:
+                exif = source.getexif()
+            except EXIF_ERRORS:
+                logger.info("Metadados EXIF ilegíveis em fotografia válida")
+                exif = Image.Exif()
+            try:
+                ImageOps.exif_transpose(source, in_place=True)
+            except EXIF_ERRORS:
+                logger.info("Orientação EXIF ilegível em fotografia válida")
+            with BytesIO() as output:
+                source.convert("RGB").save(output, "JPEG", quality=88, exif=b"")
+                return exif, output.getvalue()
+    except UnidentifiedImageError:
+        logger.info("Formato de fotografia não reconhecido (%d bytes)", len(content))
+        raise HTTPException(
+            status_code=415,
+            detail="O formato do arquivo não foi reconhecido. Abra e salve como JPG.",
+        ) from None
+    except (Image.DecompressionBombError, *EXIF_ERRORS) as exc:
+        logger.info("Falha ao decodificar fotografia (%s)", type(exc).__name__)
+        raise HTTPException(
+            status_code=415,
+            detail=(
+                "O arquivo não pôde ser aberto. Salve uma cópia como JPG "
+                "e tente novamente."
+            ),
+        ) from None
 
 
 async def upload_photo(
@@ -42,57 +85,25 @@ async def upload_photo(
         )
     if not content:
         raise HTTPException(status_code=422, detail="Arquivo vazio.")
-    try:
-        source = Image.open(BytesIO(content))
-        source.verify()
-        source = Image.open(BytesIO(content))
-        image_format = source.format
-        if image_format not in ALLOWED_FORMATS:
+    exif, preview = read_photo(content)
+    exif_present = bool(exif)
+    exif_private = (
+        {
+            name: value if isinstance(value, str) else None
+            for name, value in (("camera", exif.get(272)), ("software", exif.get(305)))
+        }
+        if exif_present
+        else None
+    )
+    gps_lat, gps_lon = exif_gps(exif)
+    captured = exif_capture_time(exif)
+    if captured_at:
+        try:
+            captured = datetime.fromisoformat(captured_at)
+        except ValueError:
             raise HTTPException(
-                status_code=415, detail="Formato de imagem não permitido."
-            )
-        exif = source.getexif()
-        exif_present = bool(exif)
-        exif_private = (
-            {"camera": exif.get(272), "software": exif.get(305)}
-            if exif_present
-            else None
-        )
-        gps_lat, gps_lon = exif_gps(exif)
-        captured: datetime | None = None
-        for tag in (36867, 36868, 306):
-            raw = exif.get(tag)
-            if isinstance(raw, str):
-                try:
-                    captured = datetime.strptime(raw, "%Y:%m:%d %H:%M:%S").replace(
-                        tzinfo=UTC
-                    )
-                    break
-                except ValueError:
-                    pass
-        if captured_at:
-            try:
-                captured = (
-                    datetime.fromisoformat(captured_at).replace(tzinfo=UTC)
-                    if captured_at.endswith("Z")
-                    else datetime.fromisoformat(captured_at)
-                )
-            except ValueError:
-                raise HTTPException(
-                    status_code=422,
-                    detail="Data de captura inválida.",
-                ) from None
-        sanitized = ImageOps.exif_transpose(source).convert("RGB")
-        output = BytesIO()
-        sanitized.save(output, format="JPEG", quality=88, exif=b"")
-    except HTTPException:
-        raise
-    except Exception:
-        raise HTTPException(
-            status_code=415,
-            detail="Arquivo de imagem inválido.",
-        ) from None
-
+                status_code=422, detail="Data de captura inválida."
+            ) from None
     await db.refresh(user, with_for_update=True)
     count = (
         await db.execute(
@@ -140,7 +151,7 @@ async def upload_photo(
     await db.flush()
     try:
         await photo_storage().put(original_key, content)
-        await photo_storage().put(derived_key, output.getvalue())
+        await photo_storage().put(derived_key, preview)
         await db.commit()
     except Exception:
         await db.rollback()

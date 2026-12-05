@@ -106,3 +106,39 @@ async def test_submission_curation_and_removal(
     assert (await async_client.delete(f"{photos}/{photo_id}")).status_code == 200
     assert (await async_client.get(f"{photos}/mine")).json() == []
     assert (await async_client.get(f"{photos}/{photo_id}/image")).status_code == 404
+
+
+async def test_manual_coordinates_work_with_incomplete_exif(
+    async_client, db_session, monkeypatch
+):
+    await seed_accounts(db_session)
+    monkeypatch.setattr(settings, "COOKIE_SECURE", False)
+    async_client.headers["X-Atlas-Request"] = "1"
+    login = await async_client.post(
+        "/api/v1/auth/login",
+        json={"email": "marina@atlas.test", "password": "Santos2026!"},
+    )
+    assert login.status_code == 200
+    exif = Image.Exif()
+    exif[0x8825] = {
+        1: "S",
+        2: (IFDRational(23), IFDRational(58)),
+        3: "W",
+        4: (IFDRational(46), IFDRational(20), IFDRational(0)),
+    }
+    exif[0x8769] = {36867: "2026:10:05 12:00:00"}
+    image = BytesIO()
+    Image.new("RGB", (8, 8)).save(image, "JPEG", exif=exif)
+    response = await async_client.post(
+        "/api/v1/photos",
+        data={
+            "location_authorized": "true",
+            "latitude": "-23.96",
+            "longitude": "-46.33",
+        },
+        files={"file": ("orla.jpg", image.getvalue(), "image/jpeg")},
+    )
+    assert response.status_code == 200
+    assert response.json()["latitude"] == -23.96
+    assert response.json()["longitude"] == -46.33
+    assert response.json()["captured_at"].startswith("2026-10-05T12:00:00")
