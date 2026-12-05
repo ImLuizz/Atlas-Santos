@@ -37,8 +37,42 @@
 .photo-work .atlas-heading:has(.photo-upload-buttons) {
   flex-wrap: wrap;
 }
-.photo-batch {
-  width: min(42rem, calc(100vw - 2rem));
+body:has(.photo-batch-dialog[open]),
+.photo-batch-dialog {
+  overflow: hidden;
+}
+.photo-batch-dialog .photo-batch {
+  --batch-padding: clamp(0.75rem, 3vw, 1.25rem);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: 88dvh;
+  padding: 0;
+  border: 0;
+}
+.batch-header,
+.batch-content,
+.photo-batch .batch-actions {
+  padding: var(--batch-padding);
+}
+.batch-header {
+  border-bottom: 1px solid var(--line);
+}
+.batch-content {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  overflow-wrap: anywhere;
+}
+.batch-content:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: -2px;
+}
+.batch-content fieldset {
+  min-width: 0;
+}
+.photo-batch .batch-actions {
+  margin: 0;
+  gap: 0.5rem;
+  border-top: 1px solid var(--line);
 }
 .photo-batch p,
 .photo-batch h3,
@@ -57,8 +91,6 @@
 .batch-rows {
   display: grid;
   gap: 0.5rem;
-  max-height: 38svh;
-  overflow-y: auto;
   margin-block: 0.75rem;
 }
 .batch-rows li {
@@ -71,6 +103,10 @@
 }
 .batch-rows small {
   margin: 0;
+}
+.batch-rows .batch-text {
+  margin: 0;
+  white-space: pre-wrap;
 }
 .photo-work .photo-count,
 .photo-work small {

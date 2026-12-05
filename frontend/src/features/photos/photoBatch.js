@@ -2,7 +2,9 @@ import { parseNumber, readDms } from "./coordinates";
 import { photoTitle } from "../atlas/Screen";
 
 const UPLOAD_LIMIT = 15 * 1024 * 1024;
-const CSV_LIMIT = 256 * 1024;
+const CSV_LIMIT = 4 * 1024 * 1024;
+const CAPTION_LIMIT = 500;
+const REFLECTION_LIMIT = 5000;
 const DMS = /^(\d+)\s*[°º]\s*(\d+)\s*['′’]\s*(\d+(?:[,.]\d+)?)\s*["″”]\s*([A-Za-z]+)$/u;
 const directions = {
   norte: 1,
@@ -80,10 +82,16 @@ function coordinate(text, limit, allowedDirections) {
   return Math.abs(value) <= limit ? value : NaN;
 }
 
+function multipartTextLength(text) {
+  // Browsers serialize line breaks as CRLF when sending FormData.
+  return [...text.replaceAll("\n", "\r\n")].length;
+}
+
 export function readCoordinateCsv(text, editing = false) {
   const reference = editing ? "id_foto" : "arquivo";
   const [header, ...rows] = readRows(text);
-  const columns = header?.map((label) => label.toLowerCase()) ?? [];
+  const columns =
+    header?.map((label) => label.toLowerCase().replace(/^reflexão$/, "reflexao")) ?? [];
   if (
     [reference, "latitude", "longitude"].some((key) => columns.indexOf(key) < 0) ||
     new Set(columns).size !== columns.length
@@ -115,13 +123,24 @@ export function readCoordinateCsv(text, editing = false) {
       }
       position = { latitude, longitude };
     }
-    result.set(key, { reference: item[reference], day, position });
+    const record = { reference: item[reference], day, position };
+    if (!editing) {
+      record.caption = item.legenda ?? "";
+      record.reflection = item.reflexao ?? "";
+      if (multipartTextLength(record.caption) > CAPTION_LIMIT) {
+        throw fieldError("A legenda pode ter até " + CAPTION_LIMIT + " caracteres.");
+      }
+      if (multipartTextLength(record.reflection) > REFLECTION_LIMIT) {
+        throw fieldError("A reflexão pode ter até " + REFLECTION_LIMIT + " caracteres.");
+      }
+    }
+    result.set(key, record);
   }
   return result;
 }
 
 export async function readCsvFile(file, editing) {
-  if (file.size > CSV_LIMIT) throw new Error("Selecione um CSV de até 256 KB.");
+  if (file.size > CSV_LIMIT) throw new Error("Selecione um CSV de até 4 MB.");
   return readCoordinateCsv(await file.text(), editing);
 }
 
@@ -160,6 +179,8 @@ export function planUploads(files, rows, commonDay, remaining, authorized) {
     return {
       file,
       name: file.name,
+      caption: row?.caption || file.name.replace(/\.[^.]+$/, "").slice(0, CAPTION_LIMIT),
+      reflection: row?.reflection || "",
       day,
       position: row?.position,
       authorized,

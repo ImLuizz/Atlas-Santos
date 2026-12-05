@@ -20,11 +20,34 @@ it("vincula nomes do CSV, dias e coordenadas em ambos os formatos", () => {
   expect(plan[0].position).toEqual({ latitude: -23.93416667, longitude: -46.32861111 });
   expect(plan[1].position.longitude).toBeCloseTo(-46.32861111, 8);
   expect(plan[2].position).toBeUndefined();
+  expect(plan[2]).toMatchObject({ caption: "museu", reflection: "" });
   expect(() => planUploads(files.slice(1), rows, 5, 3, true)).toThrow(
     "Selecione o arquivo indicado"
   );
   expect(() => planUploads(files, rows, 5, 3, false)).toThrow("Autorize o uso");
   expect(() => planUploads(files, rows, 5, 2, true)).toThrow("ultrapassa a cota");
+});
+
+it("inclui legendas e reflexões do CSV na conferência do envio", () => {
+  const csv =
+    "arquivo;dia;latitude;longitude;legenda;reflexao\r\n" +
+    'orla.jpg;8;;;"A orla; ontem e hoje";"Primeira observação.\r\nO guia falou da ""paisagem""."\r\n' +
+    "porto.jpg;9;;;;\r\n";
+  const files = ["orla.jpg", "porto.jpg"].map((name) => new File(["imagem"], name));
+  const plan = planUploads(files, readCoordinateCsv(csv), 0, 2, false);
+  expect(plan[0]).toMatchObject({
+    day: 8,
+    position: null,
+    caption: "A orla; ontem e hoje",
+    reflection: 'Primeira observação.\nO guia falou da "paisagem".',
+  });
+  expect(plan[1]).toMatchObject({ caption: "porto", reflection: "" });
+  expect(() =>
+    readCoordinateCsv(csv.replace("A orla; ontem e hoje", "a".repeat(501)))
+  ).toThrow("A legenda pode ter até 500 caracteres.");
+  expect(() =>
+    readCoordinateCsv(csv.replace("Primeira observação.", "a".repeat(5001)))
+  ).toThrow("A reflexão pode ter até 5000 caracteres.");
 });
 
 it("atualiza somente os registros preenchidos e rejeita valores incompletos", () => {
