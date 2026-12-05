@@ -1,0 +1,77 @@
+.story-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin: 1rem 0 1.5rem;
+}
+
+.story-days button {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid #c7d7cd;
+  border-radius: 999px;
+  background: #edf2ec;
+  color: #193f3a;
+  font-weight: 650;
+}
+
+.story-days button:enabled {
+  cursor: pointer;
+}
+
+.story-days button:disabled {
+  color: #6c7a74;
+  opacity: 0.75;
+}
+
+.story-days button[aria-pressed="true"] {
+  border-color: #185745;
+  background: #185745;
+  color: white;
+}
+
+.story-panel {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2rem;
+  padding: clamp(1rem, 4vw, 3rem);
+  background: #eaf0ea;
+  border-radius: 1rem;
+  color: #163a43;
+}
+
+.story-panel h2 {
+  margin: 0 0 0.25rem;
+  font-weight: 700;
+}
+
+.story-poster {
+  width: min(100%, 19rem);
+  height: auto;
+  border-radius: 0.75rem;
+  box-shadow: 0 0.65rem 1.8rem #12364632;
+}
+
+.story-panel button,
+.story-panel a {
+  display: inline-block;
+  border-radius: 0.5rem;
+  padding: 0.65rem 1rem;
+  margin: 0.5rem 0.5rem 0.25rem 0;
+  background: #173d48;
+  color: white;
+  text-decoration: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.archive-formats {
+  margin: 1.5rem 0;
+}
+
+.archive-formats summary {
+  cursor: pointer;
+  padding: 0.75rem 0;
+  font-weight: 600;
+}

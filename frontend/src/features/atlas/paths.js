@@ -8,13 +8,14 @@ export const atlasPaths = {
   review: "/painel/curadoria",
   route: "/painel/rota",
   descriptions: "/painel/descricoes",
-  exports: "/painel/exportacoes",
+  exports: "/painel/compartilhar",
   admin: "/admin",
 };
 export function atlasView(path) {
   const clean = path.replace(/\/$/, "");
   if (/^\/grupos\/[^/]+$/.test(clean)) return "groupDetail";
   if (/^\/fotos\/[^/]+$/.test(clean)) return "photoDetail";
+  if (clean === "/painel/exportacoes") return "exports";
   if (clean === "/painel/gestao") return "review";
   if (clean === "/painel/narrador") return "descriptions";
   return Object.keys(atlasPaths).find((view) => atlasPaths[view] === clean);

@@ -266,9 +266,9 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
                 <h1>{account.team?.atlas_name || "Atlas Santos"}</h1>
                 <p>Percursos do estudo do meio em Santos.</p>
               </div>
-              <a className="atlas-export" href="/painel/exportacoes">
+              <a className="atlas-export" href="/painel/compartilhar">
                 <Icon name="download" />
-                Exportar
+                Compartilhar Atlas
               </a>
             </header>
             <div className="atlas-stats">
@@ -339,8 +339,8 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
               {link("route", "Percurso")}
               {link("descriptions", "Descrições por IA")}
             </div>
-            <a className="area-export" href="/painel/exportacoes">
-              Exportar
+            <a className="area-export" href="/painel/compartilhar">
+              Compartilhar Atlas
             </a>
           </nav>
         )}

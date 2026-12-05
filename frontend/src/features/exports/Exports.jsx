@@ -9,8 +9,9 @@ import {
   useAction,
 } from "../atlas/Screen";
 import { apiFetch } from "../../lib/api-client";
+import DailyStories from "./DailyStories";
 import { exportAtlas } from "./atlasFile";
-export default function Exports({ team, onSessionExpired }) {
+function ArchiveFormats({ team, onSessionExpired }) {
   const [day, setDay] = useState(""),
     [theme, setTheme] = useState(""),
     [format, setFormat] = useState("PDF"),
@@ -28,9 +29,6 @@ export default function Exports({ team, onSessionExpired }) {
   const items = inScope(photos.data || []);
   return (
     <>
-      <Heading label="Exportações" title="Crie um arquivo do percurso">
-        {team.name} · {team.atlas_name}
-      </Heading>
       <div className="export-layout">
         <fieldset className="form-card" disabled={action.busy}>
           <label>
@@ -125,6 +123,22 @@ export default function Exports({ team, onSessionExpired }) {
           </Loaded>
         </article>
       </div>
+    </>
+  );
+}
+
+export default function Exports({ team, onSessionExpired }) {
+  const [archive, setArchive] = useState(false);
+  return (
+    <>
+      <Heading label={team.name} title="Compartilhar Atlas">
+        Compartilhe o mapa da equipe nos Stories ou no Status.
+      </Heading>
+      <DailyStories key={team.id} team={team} onSessionExpired={onSessionExpired} />
+      <details className="archive-formats" onToggle={(e) => setArchive(e.currentTarget.open)}>
+        <summary>Outros formatos do atlas</summary>
+        {archive && <ArchiveFormats team={team} onSessionExpired={onSessionExpired} />}
+      </details>
     </>
   );
 }
