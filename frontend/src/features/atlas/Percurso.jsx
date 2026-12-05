@@ -21,7 +21,7 @@ export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
   );
   return (
     <>
-      <SantosMap photos={photos} paths={dayPaths(photos, routes.data)} />
+      <SantosMap photos={photos} paths={dayPaths(photos, routes.data)} teamName={team.name} />
       {routes.data?.some((r) => r.routing_status === "pending") && (
         <p role="status">Calculando o percurso pelas ruas…</p>
       )}
@@ -285,6 +285,7 @@ function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }
       {message && <p role="status">{message}</p>}
       <SantosMap
         photos={photos}
+        teamName={team.name}
         paths={suggestion?.paths || (edited || saved?.approved ? sections(stops) : [])}
         onMapClick={
           adding

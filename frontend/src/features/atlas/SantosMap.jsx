@@ -4,6 +4,7 @@ import { ScatterplotLayer, PathLayer } from "@deck.gl/layers";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { config } from "../../lib/config";
+import { photoImage, photoPath, photoTitle, statusNames } from "./Screen";
 
 const santosView = {
   center: [config.map.defaultLng, config.map.defaultLat],
@@ -12,15 +13,33 @@ const santosView = {
   bearing: 0,
 };
 
-export default function SantosMap({ photos = [], paths = [], onMapClick }) {
+export default function SantosMap({ photos = [], paths = [], teamName, onMapClick }) {
   const overlayRef = useRef(null);
   const clickRef = useRef(onMapClick);
   clickRef.current = onMapClick;
   const container = useRef(null);
   const mapRef = useRef(null);
   const framedPhotos = useRef(false);
+  const closeButton = useRef(null);
   const [status, setStatus] = useState("loading");
   const [attempt, setAttempt] = useState(0);
+  const [selectedId, selectPhoto] = useState(null);
+  const preview = onMapClick
+    ? undefined
+    : photos.find(
+        (photo) =>
+          photo.id === selectedId &&
+          Number.isFinite(photo.latitude) &&
+          Number.isFinite(photo.longitude)
+      );
+  const previewId = preview?.id;
+  const longitude = preview?.longitude;
+  const latitude = preview?.latitude;
+
+  function closePreview() {
+    selectPhoto(null);
+    mapRef.current?.getCanvas().focus({ preventScroll: true });
+  }
 
   useEffect(() => {
     if (!config.map.accessToken.startsWith("pk.")) {
@@ -90,6 +109,18 @@ export default function SantosMap({ photos = [], paths = [], onMapClick }) {
   }, [attempt]);
 
   useEffect(() => {
+    const map = mapRef.current;
+    map?.resize();
+    if (!previewId) {
+      selectPhoto(null);
+      return;
+    }
+    closeButton.current?.focus({ preventScroll: true });
+    const point = [longitude, latitude];
+    if (map && !map.getBounds()?.contains(point)) map.panTo(point);
+  }, [previewId, longitude, latitude]);
+
+  useEffect(() => {
     if (status !== "ready" || !overlayRef.current) return;
     const locatedPhotos = photos.filter(
       (p) => Number.isFinite(p.latitude) && Number.isFinite(p.longitude)
@@ -122,44 +153,101 @@ export default function SantosMap({ photos = [], paths = [], onMapClick }) {
           getPosition: (p) => [p.longitude, p.latitude],
           radiusUnits: "pixels",
           getRadius: 7,
-          getFillColor: [192, 98, 43],
+          getFillColor: (p) => (p.id === previewId ? [17, 111, 103] : [192, 98, 43]),
+          updateTriggers: { getFillColor: previewId },
           stroked: true,
           lineWidthUnits: "pixels",
           getLineWidth: 2,
           getLineColor: [255, 255, 255],
           pickable: !onMapClick,
           onClick: ({ object }) => {
-            if (object) window.location.assign("/fotos/" + encodeURIComponent(object.id));
+            if (object) selectPhoto(object.id);
           },
         }),
       ],
     });
-  }, [photos, paths, status, onMapClick]);
+  }, [photos, paths, status, onMapClick, previewId]);
 
   return (
-    <section className="atlas-cartography" aria-label="Mapa interativo de Santos">
-      <div className="atlas-canvas" ref={container} />
-      {status === "ready" && (
-        <button
-          className="atlas-reset-view"
-          type="button"
-          onClick={() => mapRef.current?.easeTo(santosView)}
-        >
-          Restaurar vista inicial
-        </button>
+    <div
+      className={"atlas-map-layout" + (preview ? " has-photo-preview" : "")}
+      onKeyDown={(event) => {
+        if (preview && event.key === "Escape") closePreview();
+      }}
+    >
+      <section className="atlas-cartography" aria-label="Mapa interativo de Santos">
+        <div className="atlas-canvas" ref={container} />
+        {status === "ready" && (
+          <button
+            className="atlas-reset-view"
+            type="button"
+            onClick={() => mapRef.current?.easeTo(santosView)}
+          >
+            Restaurar vista inicial
+          </button>
+        )}
+        {status !== "ready" && (
+          <div className="atlas-map-message" role="status">
+            {status === "loading" && "Carregando o mapa de Santos…"}
+            {status === "token" &&
+              "Configure o token público do Mapbox para abrir o mapa."}
+            {status === "error" && (
+              <>
+                Não foi possível carregar o mapa.{" "}
+                <button onClick={() => setAttempt((n) => n + 1)}>Tentar novamente</button>
+              </>
+            )}
+          </div>
+        )}
+      </section>
+      {preview && (
+        <MapPhotoPreview
+          photo={preview}
+          teamName={teamName}
+          closeButton={closeButton}
+          onClose={closePreview}
+        />
       )}
-      {status !== "ready" && (
-        <div className="atlas-map-message" role="status">
-          {status === "loading" && "Carregando o mapa de Santos…"}
-          {status === "token" && "Configure o token público do Mapbox para abrir o mapa."}
-          {status === "error" && (
-            <>
-              Não foi possível carregar o mapa.{" "}
-              <button onClick={() => setAttempt((n) => n + 1)}>Tentar novamente</button>
-            </>
-          )}
-        </div>
-      )}
-    </section>
+    </div>
+  );
+}
+
+function MapPhotoPreview({ photo, teamName, closeButton, onClose }) {
+  const title = photoTitle(photo);
+  const description = photo.ai_description || photo.reflection;
+  const date = photo.captured_at
+    ? new Date(photo.captured_at).toLocaleString("pt-BR", {
+        timeZone: "America/Sao_Paulo",
+        dateStyle: "short",
+        timeStyle: "short",
+      })
+    : photo.travel_day && photo.travel_day + 4 + " de outubro";
+  const details = [teamName, date].filter(Boolean).join(" · ");
+  return (
+    <aside className="map-photo-preview" aria-label="Prévia da fotografia">
+      <button
+        ref={closeButton}
+        type="button"
+        className="map-photo-close"
+        aria-label="Fechar prévia da fotografia"
+        onClick={onClose}
+      >
+        <span aria-hidden="true">×</span>
+      </button>
+      <img className="map-photo-thumbnail" src={photoImage(photo)} alt={title} />
+      <div className="map-photo-summary">
+        {statusNames[photo.status] && (
+          <span className={"photo-status " + photo.status}>
+            {statusNames[photo.status]}
+          </span>
+        )}
+        <h2>{title}</h2>
+        {description && <p className="map-photo-description">{description}</p>}
+        {details && <p className="map-photo-details">{details}</p>}
+        <a href={photoPath(photo)}>
+          Ver registro completo <span aria-hidden="true">›</span>
+        </a>
+      </div>
+    </aside>
   );
 }

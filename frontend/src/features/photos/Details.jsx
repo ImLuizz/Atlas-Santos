@@ -65,7 +65,9 @@ export function GroupDetail({ account, onSessionExpired, id }) {
           <Loaded resource={photos}>
             {(items) => (
               <>
-                {items.some((p) => p.latitude != null) && <SantosMap photos={items} />}
+                {items.some((p) => p.latitude != null) && (
+                  <SantosMap photos={items} teamName={team.name} />
+                )}
                 <div className="group-grid">
                   {items.map((p) => (
                     <a key={p.id} className="group-card" href={photoPath(p)}>
