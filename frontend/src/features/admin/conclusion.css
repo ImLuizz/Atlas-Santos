@@ -21,12 +21,40 @@
   margin: 0;
   font-size: 0.9rem;
 }
-.trip-conclusion .conclusion-reading {
+.trip-conclusion :is(.conclusion-reading, .conclusion-review) {
   margin-top: 22px;
   background: white;
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: clamp(20px, 4vw, 48px);
+}
+.conclusion-review {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+}
+.conclusion-review h2 {
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+.conclusion-review label {
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+}
+.conclusion-review textarea {
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.conclusion-review button {
+  padding: 0.55rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.conclusion-review button:disabled {
+  opacity: 0.55;
 }
 .conclusion-reading h2 {
   font-size: 1.35rem;

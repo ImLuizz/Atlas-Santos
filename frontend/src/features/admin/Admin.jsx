@@ -173,7 +173,9 @@ export default function Admin({ onSessionExpired }) {
           )}
         </Loaded>
       )}
-      {tab === "moderacao" && <Conclusion review onSessionExpired={onSessionExpired} />}
+      {tab === "moderacao" && (
+        <Conclusion review embedded onSessionExpired={onSessionExpired} />
+      )}
       {action.feedback}
     </>
   );

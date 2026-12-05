@@ -322,7 +322,12 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
         {view === "exports" && (
           <Exports team={account.team} onSessionExpired={onSessionExpired} />
         )}
-        {view === "conclusion" && <Conclusion onSessionExpired={onSessionExpired} />}
+        {view === "conclusion" && (
+          <Conclusion
+            review={admin || account.participant_kind === "servidor"}
+            onSessionExpired={onSessionExpired}
+          />
+        )}
         {view === "dashboard" && (
           <Dashboard
             account={account}

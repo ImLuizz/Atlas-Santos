@@ -149,7 +149,7 @@ it("abre a conclusão pelo menu e exibe a síntese aprovada da viagem", async ()
   expect(screen.queryByRole("button", { name: "Aprovar e publicar" })).toBeNull();
 });
 
-it("abre a página pelo endereço direto e aguarda a publicação da coordenação", async () => {
+it("abre a página pelo endereço direto e aguarda a aprovação", async () => {
   stubApi(async (path) =>
     json(
       200,
@@ -164,4 +164,32 @@ it("abre a página pelo endereço direto e aguarda a publicação da coordenaç�
   expect(
     screen.getByRole("heading", { name: "Conclusão da viagem", level: 1 })
   ).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Gerar rascunho" })).toBeNull();
+});
+
+it("permite ao servidor editar e publicar a conclusão na própria página", async () => {
+  const draft = "As equipes registraram a ocupação da orla e suas relações com o mar.";
+  const final = "As reflexões destacaram as relações entre a ocupação da orla e o mar.";
+  let published = null;
+  stubApi(async (path, options) => {
+    if (path === "/api/v1/auth/me") {
+      return json(200, { ...user, participant_kind: "servidor", role: "participante" });
+    }
+    if (path.endsWith("/draft")) {
+      return json(200, { draft_text: options.method === "POST" ? draft : null });
+    }
+    if (path.endsWith("/review")) published = JSON.parse(options.body).final_text;
+    return json(200, {
+      status: published ? "approved" : "unavailable",
+      final_text: published,
+    });
+  });
+  window.history.replaceState(null, "", "/painel/conclusao");
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "Gerar rascunho" }));
+  const editor = await screen.findByRole("textbox", { name: "Revisar conclusão" });
+  expect(editor).toHaveValue(draft);
+  fireEvent.change(editor, { target: { value: final } });
+  fireEvent.click(screen.getByRole("button", { name: "Aprovar e publicar" }));
+  expect(await screen.findByText(final, { selector: ".conclusion-text" })).toBeVisible();
 });
