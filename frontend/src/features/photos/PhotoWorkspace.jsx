@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { apiFetch } from "../../lib/api-client";
 import "./photos.css";
 import Review from "./Review";
+import CoordinateFields, { readCoordinates } from "./CoordinateFields";
 import { photoPath, photoTitle, photoImage, Loaded } from "../atlas/Screen";
 
 const base = "/api/v1/photos";
@@ -59,6 +60,13 @@ function UploadForm({ themes, onSubmit, onCancel, busy, error }) {
         onSubmit={(e) => {
           e.preventDefault();
           const data = new FormData(e.currentTarget);
+          if (location && manual) {
+            const coordinates = readCoordinates(e.currentTarget);
+            if (!coordinates) return;
+            for (const [name, value] of Object.entries(coordinates)) {
+              data.set(name, String(value));
+            }
+          }
           for (const [key, value] of Array.from(data.entries()))
             if (value === "") data.delete(key);
           onSubmit(data);
@@ -140,32 +148,7 @@ function UploadForm({ themes, onSubmit, onCancel, busy, error }) {
               Informar coordenadas manualmente
             </label>
           )}
-          {location && manual && (
-            <>
-              <label>
-                Latitude
-                <input
-                  name="latitude"
-                  type="number"
-                  min="-90"
-                  max="90"
-                  step="any"
-                  required
-                />
-              </label>
-              <label>
-                Longitude
-                <input
-                  name="longitude"
-                  type="number"
-                  min="-180"
-                  max="180"
-                  step="any"
-                  required
-                />
-              </label>
-            </>
-          )}
+          {location && manual && <CoordinateFields />}
           <div className="photo-actions">
             <button className="primary">
               {busy ? "Enviando…" : "Enviar fotografia"}

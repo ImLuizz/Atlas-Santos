@@ -12,6 +12,7 @@ import {
   useResource,
 } from "../atlas/Screen";
 import { TeamMembers } from "../atlas/TeamMembers";
+import CoordinateFields, { readCoordinates } from "./CoordinateFields";
 const SantosMap = React.lazy(() => import("../atlas/SantosMap"));
 export function TeamDirectory({ account, onSessionExpired }) {
   const team = account.team;
@@ -161,6 +162,9 @@ function PhotoRecord({ photo: p, account, reload, onSessionExpired }) {
                     onSubmit={(e) => {
                       e.preventDefault();
                       const fields = Object.fromEntries(new FormData(e.currentTarget));
+                      const coordinates =
+                        locationEdit === "change" ? readCoordinates(e.currentTarget) : {};
+                      if (!coordinates) return;
                       action.run(async () => {
                         await apiFetch("/api/v1/photos/" + p.id, {
                           method: "PATCH",
@@ -171,8 +175,7 @@ function PhotoRecord({ photo: p, account, reload, onSessionExpired }) {
                               : null,
                             ...(locationEdit === "change"
                               ? {
-                                  latitude: Number(fields.latitude),
-                                  longitude: Number(fields.longitude),
+                                  ...coordinates,
                                   location_authorized: true,
                                 }
                               : locationEdit === "revoke"
@@ -215,32 +218,7 @@ function PhotoRecord({ photo: p, account, reload, onSessionExpired }) {
                       </select>
                     </label>
                     {locationEdit === "change" && (
-                      <>
-                        <label>
-                          Latitude
-                          <input
-                            type="number"
-                            name="latitude"
-                            step="any"
-                            min="-90"
-                            max="90"
-                            required
-                            defaultValue={p.latitude}
-                          />
-                        </label>
-                        <label>
-                          Longitude
-                          <input
-                            name="longitude"
-                            type="number"
-                            step="any"
-                            min="-180"
-                            max="180"
-                            required
-                            defaultValue={p.longitude}
-                          />
-                        </label>
-                      </>
+                      <CoordinateFields latitude={p.latitude} longitude={p.longitude} />
                     )}
                     <label>
                       Tema opcional
