@@ -13,6 +13,7 @@ import { walkingSuggestion } from "./walking";
 const SantosMap = React.lazy(() => import("./SantosMap"));
 
 import { geoPhotos, dayRoutePaths, matchingRoute } from "./geometry";
+import { travelLeg, travelColor } from "./travel";
 import {
   dayColors,
   hotelLegend,
@@ -21,6 +22,16 @@ import {
   returnTripDay,
   tripTime,
 } from "./trip";
+function TravelLegNote({ leg }) {
+  if (!leg) return null;
+  return (
+    <p className="field-note">
+      <strong>{leg.title}</strong> · {leg.description} · Traçado estimado (
+      <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>)
+    </p>
+  );
+}
+
 export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
   const routes = useResource(
     "/api/v1/routes" + queryTeam(team, day ? Number(day) - 4 : ""),
@@ -28,6 +39,7 @@ export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
     true
   );
   const segments = dayRoutePaths(photos, routes.data);
+  const leg = travelLeg(day ? Number(day) - 4 : null);
   const days = [...new Set(segments.map((segment) => segment.day))].sort();
   const timeline = day ? geoPhotos(photos) : [];
   return (
@@ -35,12 +47,19 @@ export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
       <SantosMap
         photos={photos}
         routeSegments={segments}
+        travelSegment={leg}
         orderedPhotos={timeline}
         showHotel
         teamName={team.name}
       />
       <div className="route-day-legend">
         <span>{hotelLegend(day ? Number(day) - 4 : null)}</span>
+        {leg && (
+          <span>
+            <i style={{ backgroundColor: "rgb(" + travelColor.join(",") + ")" }} />
+            Trecho rodoviário predefinido
+          </span>
+        )}
         {!day &&
           days.map((date) => (
             <span key={date}>
@@ -51,6 +70,7 @@ export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
             </span>
           ))}
       </div>
+      {leg?.order === "first" && <TravelLegNote leg={leg} />}
       {timeline.length > 0 && (
         <section className="route-timeline" aria-label="Horários dos registros">
           <h2>Horários dos registros</h2>
@@ -64,6 +84,7 @@ export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
           </ol>
         </section>
       )}
+      {leg?.order === "last" && <TravelLegNote leg={leg} />}
       {routes.data?.some((r) => r.routing_status === "pending") && (
         <p role="status">Calculando o percurso pelas ruas…</p>
       )}
@@ -174,6 +195,7 @@ function withHotel(stops, returnToHotel) {
 
 function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }) {
   const returnToHotel = Number(day) !== returnTripDay;
+  const leg = travelLeg(day);
   const original = useMemo(
     () =>
       geoPhotos(photos).map((p) => ({
@@ -373,6 +395,7 @@ function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }
         showHotel
         teamName={team.name}
         paths={suggestion?.paths || (edited || saved?.approved ? sections(stops) : [])}
+        travelSegment={leg}
         onMapClick={
           adding
             ? (position) => {
@@ -408,6 +431,7 @@ function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }
             ? "Versão aprovada pela capitania."
             : "O mapa e as exportações acompanham o recálculo automático."}
       </p>
+      {leg?.order === "first" && <TravelLegNote leg={leg} />}
       {stops.length === 0 ? (
         <p className="photo-empty">
           O percurso precisa de pelo menos uma fotografia com localização autorizada neste
@@ -457,6 +481,7 @@ function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }
           ))}
         </ol>
       )}
+      {leg?.order === "last" && <TravelLegNote leg={leg} />}
     </>
   );
 }

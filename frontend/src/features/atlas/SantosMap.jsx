@@ -6,6 +6,7 @@ import "mapbox-gl/dist/mapbox-gl.css";
 import { config } from "../../lib/config";
 import { photoImage, photoPath, photoTitle, statusNames } from "./Screen";
 import { dayColors, hotelPosition } from "./trip";
+import { travelColor } from "./travel";
 
 const santosView = {
   center: [config.map.defaultLng, config.map.defaultLat],
@@ -19,7 +20,7 @@ const hotelPoint = [hotelPosition];
 const routeColor = dayColors[0];
 
 function routeArrows(segments) {
-  return segments.flatMap(({ day, points }) => {
+  return segments.flatMap(({ day, points, color }) => {
     if (points.length < 2) return [];
     const index = Math.floor((points.length - 1) / 2);
     const [x, y] = points[index];
@@ -30,7 +31,7 @@ function routeArrows(segments) {
       {
         position: [(x + nextX) / 2, (y + nextY) / 2],
         angle: (Math.atan2(nextY - y, east) * 180) / Math.PI,
-        color: dayColors[day - 1] || routeColor,
+        color: color || dayColors[day - 1] || routeColor,
       },
     ];
   });
@@ -40,6 +41,7 @@ export default function SantosMap({
   photos = empty,
   paths = empty,
   routeSegments,
+  travelSegment,
   orderedPhotos = empty,
   showHotel,
   teamName,
@@ -50,7 +52,7 @@ export default function SantosMap({
   clickRef.current = onMapClick;
   const container = useRef(null);
   const mapRef = useRef(null);
-  const framedPhotos = useRef(false);
+  const framed = useRef({ photos: false, trip: null });
   const closeButton = useRef(null);
   const [status, setStatus] = useState("loading");
   const [attempt, setAttempt] = useState(0);
@@ -134,7 +136,7 @@ export default function SantosMap({
       cancelAnimationFrame(frame);
       overlayRef.current = null;
       mapRef.current = null;
-      framedPhotos.current = false;
+      framed.current = { photos: false, trip: null };
       map?.remove();
     };
   }, [attempt]);
@@ -156,10 +158,12 @@ export default function SantosMap({
     const locatedPhotos = photos.filter(
       (p) => Number.isFinite(p.latitude) && Number.isFinite(p.longitude)
     );
-    if (locatedPhotos.length && !framedPhotos.current) {
+    const tripChanged = framed.current.trip !== (travelSegment?.id ?? null);
+    if (tripChanged || (locatedPhotos.length && !framed.current.photos)) {
       const bounds = new mapboxgl.LngLatBounds();
       for (const p of locatedPhotos) bounds.extend([p.longitude, p.latitude]);
       if (showHotel) bounds.extend(hotelPosition);
+      for (const point of travelSegment?.points || empty) bounds.extend(point);
       mapRef.current.fitBounds(bounds, {
         padding: 48,
         maxZoom: santosView.zoom,
@@ -167,9 +171,13 @@ export default function SantosMap({
         bearing: santosView.bearing,
         duration: 0,
       });
-      framedPhotos.current = true;
+      framed.current = {
+        photos: Boolean(locatedPhotos.length),
+        trip: travelSegment?.id ?? null,
+      };
     }
     const segments = routeSegments || paths.map((points) => ({ points }));
+    const travel = travelSegment ? [{ ...travelSegment, color: travelColor }] : empty;
     overlayRef.current.setProps({
       layers: [
         new PathLayer({
@@ -180,9 +188,17 @@ export default function SantosMap({
           widthUnits: "pixels",
           getWidth: 4,
         }),
+        new PathLayer({
+          id: "trecho-rodoviario",
+          data: travel,
+          getPath: ({ points }) => points,
+          getColor: travelColor,
+          widthUnits: "pixels",
+          getWidth: 4,
+        }),
         new TextLayer({
           id: "sentido-do-percurso",
-          data: orderedPhotos.length ? routeArrows(segments) : empty,
+          data: routeArrows(orderedPhotos.length ? [...segments, ...travel] : travel),
           getPosition: (arrow) => arrow.position,
           getText: () => "→",
           characterSet: ["→"],
@@ -245,6 +261,7 @@ export default function SantosMap({
     photos,
     paths,
     routeSegments,
+    travelSegment,
     orderedPhotos,
     showHotel,
     status,
