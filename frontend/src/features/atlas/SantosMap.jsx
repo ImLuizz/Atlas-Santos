@@ -123,7 +123,7 @@ export default function SantosMap({
           }
         });
         map.once("load", () => {
-          const overlay = new MapboxOverlay({ layers: [] });
+          const overlay = new MapboxOverlay({ layers: [], pickingRadius: 6 });
           map.addControl(overlay);
           overlayRef.current = overlay;
           map.on("click", (e) => clickRef.current?.([e.lngLat.lng, e.lngLat.lat]));
