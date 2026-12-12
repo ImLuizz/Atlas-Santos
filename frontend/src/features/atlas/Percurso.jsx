@@ -9,7 +9,8 @@ import {
   useAction,
 } from "./Screen";
 import { apiFetch } from "../../lib/api-client";
-import { walkingSuggestion } from "./walking";
+import { drivingSuggestion, walkingSuggestion } from "./walking";
+import { arrivalDay, arrivalPlan } from "./arrival";
 const SantosMap = React.lazy(() => import("./SantosMap"));
 
 import { geoPhotos, dayRoutePaths, matchingRoute } from "./geometry";
@@ -32,14 +33,48 @@ function TravelLegNote({ leg }) {
   );
 }
 
+function useArrivalPaths(plan) {
+  const [result, setResult] = useState(null);
+  useEffect(() => {
+    if (!plan) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    Promise.allSettled([
+      drivingSuggestion([plan.drive], signal),
+      plan.walk.length ? walkingSuggestion([plan.walk], signal) : Promise.resolve(null),
+    ]).then(([drive, walk]) => {
+      if (signal.aborted) return;
+      setResult({
+        plan,
+        road:
+          drive.status === "fulfilled"
+            ? [...plan.prefix, ...drive.value.paths[0], hotelPosition]
+            : null,
+        paths: walk.status === "fulfilled" ? walk.value?.paths || [] : [],
+        incomplete: drive.status === "rejected" || walk.status === "rejected",
+      });
+    });
+    return () => controller.abort();
+  }, [plan]);
+  return result?.plan === plan ? result : null;
+}
+
 export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
   const routes = useResource(
     "/api/v1/routes" + queryTeam(team, day ? Number(day) - 4 : ""),
     onSessionExpired,
     true
   );
-  const segments = dayRoutePaths(photos, routes.data);
-  const leg = travelLeg(day ? Number(day) - 4 : null);
+  const tripDay = day ? Number(day) - 4 : null;
+  const leg = travelLeg(tripDay);
+  const plan = useMemo(
+    () => (tripDay === arrivalDay && leg ? arrivalPlan(photos, leg.points) : null),
+    [tripDay, leg, photos]
+  );
+  const arrival = useArrivalPaths(plan);
+  const segments = plan
+    ? (arrival?.paths || []).map((points) => ({ day: arrivalDay, points }))
+    : dayRoutePaths(photos, routes.data);
   const days = [...new Set(segments.map((segment) => segment.day))].sort();
   const timeline = day ? geoPhotos(photos) : [];
   return (
@@ -47,7 +82,7 @@ export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
       <SantosMap
         photos={photos}
         routeSegments={segments}
-        travelSegment={leg}
+        travelSegment={arrival?.road ? { ...leg, points: arrival.road } : leg}
         orderedPhotos={timeline}
         showHotel
         teamName={team.name}
@@ -71,6 +106,15 @@ export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
           ))}
       </div>
       {leg?.order === "first" && <TravelLegNote leg={leg} />}
+      {plan && !arrival && (
+        <p role="status">Ajustando o trajeto pelas fotos da chegada…</p>
+      )}
+      {arrival?.incomplete && (
+        <p role="status">
+          Não foi possível ajustar todos os trechos pelas ruas. As fotos continuam no
+          mapa.
+        </p>
+      )}
       {timeline.length > 0 && (
         <section className="route-timeline" aria-label="Horários dos registros">
           <h2>Horários dos registros</h2>
@@ -85,10 +129,10 @@ export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
         </section>
       )}
       {leg?.order === "last" && <TravelLegNote leg={leg} />}
-      {routes.data?.some((r) => r.routing_status === "pending") && (
+      {!plan && routes.data?.some((r) => r.routing_status === "pending") && (
         <p role="status">Calculando o percurso pelas ruas…</p>
       )}
-      {routes.data?.some((r) => r.routing_status === "unavailable") && (
+      {!plan && routes.data?.some((r) => r.routing_status === "unavailable") && (
         <p role="status">
           O percurso pelas ruas está indisponível. As fotos continuam no mapa.
         </p>

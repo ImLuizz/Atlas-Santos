@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import App from "../app/App";
 
@@ -192,4 +192,25 @@ it("permite ao servidor editar e publicar a conclusão na própria página", asy
   fireEvent.change(editor, { target: { value: final } });
   fireEvent.click(screen.getByRole("button", { name: "Aprovar e publicar" }));
   expect(await screen.findByText(final, { selector: ".conclusion-text" })).toBeVisible();
+});
+
+it("mantém Mapa, Galeria e Equipes e oferece só o filtro de dias", async () => {
+  const request = stubApi(async (path) => {
+    if (path === "/api/v1/auth/me") return json(200, user);
+    return json(404, {});
+  });
+  window.history.replaceState(null, "", "/mapa");
+  render(<App />);
+  const tabs = await screen.findByRole("navigation", { name: "Visualizações do atlas" });
+  for (const name of ["Mapa", "Galeria", "Equipes"])
+    expect(within(tabs).getByRole("link", { name, exact: true })).toBeVisible();
+  expect(screen.queryByLabelText("Filtrar por equipe")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Filtrar por olhar")).not.toBeInTheDocument();
+  const day = screen.getByRole("combobox", { name: "Filtrar por dia" });
+  expect(day).toHaveValue("");
+  await act(async () => {
+    fireEvent.change(day, { target: { value: "11" } });
+  });
+  expect(day).toHaveValue("11");
+  expect(request.mock.calls.some(([path]) => path === "/api/v1/themes")).toBe(false);
 });

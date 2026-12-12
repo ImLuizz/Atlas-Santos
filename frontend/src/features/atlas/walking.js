@@ -1,5 +1,5 @@
 import { config } from "../../lib/config";
-export async function walkingSuggestion(sections, signal) {
+async function directions(sections, signal, profile) {
   const paths = [];
   let meters = 0;
   if (!config.map.accessToken)
@@ -17,7 +17,9 @@ export async function walkingSuggestion(sections, signal) {
         access_token: config.map.accessToken,
       });
       const response = await fetch(
-        "https://api.mapbox.com/directions/v5/mapbox/walking/" +
+        "https://api.mapbox.com/directions/v5/mapbox/" +
+          profile +
+          "/" +
           coordinates +
           "?" +
           params,
@@ -28,7 +30,7 @@ export async function walkingSuggestion(sections, signal) {
       const data = await response.json(),
         route = data.routes?.[0];
       if (!route?.geometry?.coordinates?.length)
-        throw new Error("Nenhum caminho pedestre encontrado entre estes pontos.");
+        throw new Error("Nenhum caminho encontrado entre estes pontos.");
       path.push(
         ...(start ? route.geometry.coordinates.slice(1) : route.geometry.coordinates)
       );
@@ -37,4 +39,12 @@ export async function walkingSuggestion(sections, signal) {
     paths.push(path);
   }
   return { paths, meters };
+}
+
+export function walkingSuggestion(sections, signal) {
+  return directions(sections, signal, "walking");
+}
+
+export function drivingSuggestion(sections, signal) {
+  return directions(sections, signal, "driving");
 }

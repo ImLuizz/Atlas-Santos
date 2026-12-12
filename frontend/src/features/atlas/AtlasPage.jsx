@@ -79,7 +79,6 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [day, setDay] = useState("");
-  const [theme, setTheme] = useState("");
   const [view, setView] = useState(() => atlasView(window.location.pathname) || "map");
   const mobileButton = useRef(null);
   const closeButton = useRef(null);
@@ -90,7 +89,6 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
 
   const admin = account.role === "administracao";
   const management = ["review", "route", "descriptions"].includes(view);
-  const themes = useResource(explorer ? "/api/v1/themes" : null, onSessionExpired);
   const gallery = useResource(
     explorer && account.team
       ? "/api/v1/photos" + queryTeam(account.team, day ? Number(day) - 4 : "")
@@ -98,7 +96,7 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
     onSessionExpired,
     true
   );
-  const visible = gallery.data?.filter((p) => !theme || p.theme_id === theme);
+  const visible = gallery.data;
   const id = window.location.pathname.split("/").filter(Boolean).at(-1);
   function closeDrawer() {
     setMenuOpen(false);
@@ -288,15 +286,7 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
                 {link("gallery", "Galeria")}
                 {link("teams", "Equipes")}
               </nav>
-              {view !== "teams" && (
-                <AtlasFilters
-                  day={day}
-                  theme={theme}
-                  themes={themes.data || []}
-                  onDayChange={setDay}
-                  onThemeChange={setTheme}
-                />
-              )}
+              {view !== "teams" && <AtlasFilters day={day} onDayChange={setDay} />}
             </div>
           </>
         )}
