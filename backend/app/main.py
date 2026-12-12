@@ -51,7 +51,7 @@ def create_app() -> FastAPI:
     @app.middleware("http")
     async def private_responses(request: Request, call_next):
         response = await call_next(request)
-        if request.url.path.startswith(("/api/v1/auth/", "/api/v1/teams/")):
+        if request.url.path.startswith("/api/v1/"):
             response.headers["Cache-Control"] = "private, no-store"
         return response
 

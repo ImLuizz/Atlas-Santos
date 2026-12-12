@@ -102,7 +102,7 @@ async def upload_photo(
         if exif_present
         else None
     )
-    gps_lat, gps_lon = exif_gps(exif)
+    gps_lat, gps_lon = exif_gps(exif) if location_authorized else (None, None)
     captured = exif_capture_time(exif)
     if captured_at:
         try:
@@ -155,8 +155,10 @@ async def upload_photo(
         caption=caption,
         reflection=reflection,
         captured_at=captured,
-        latitude=gps_lat if latitude is None else latitude,
-        longitude=gps_lon if longitude is None else longitude,
+        latitude=latitude if location_authorized and latitude is not None else gps_lat,
+        longitude=longitude
+        if location_authorized and longitude is not None
+        else gps_lon,
         travel_day=travel_day,
         exif_present=exif_present,
         exif_private=exif_private,
@@ -199,6 +201,8 @@ async def edit_photo(photo_id: str, payload: PhotoEdit, db: AsyncSession, user: 
         if changes["captured_at"] is not None:
             changes["captured_at"] = as_capture_utc(changes["captured_at"])
         photo.exif_private = {**(photo.exif_private or {}), "capture_source": "manual"}
+    if not changes.get("location_authorized", photo.location_authorized):
+        changes.update(latitude=None, longitude=None)
     location_fields = {"latitude", "longitude", "location_authorized"}
     if (
         changes
@@ -243,6 +247,9 @@ async def delete_photo(photo_id: str, db: AsyncSession, user: User):
         return {"ok": True}
     before = route_point(photo)
     photo.status = PhotoStatus.REMOVED
+    photo.location_authorized = False
+    photo.latitude = photo.longitude = None
+    photo.exif_private = None
     await invalidate_changed_day(db, before, photo)
     photo.removed_at = datetime.now(UTC)
     db.add(

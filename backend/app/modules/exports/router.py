@@ -4,14 +4,13 @@ from io import BytesIO
 from app.db.session import get_db
 from app.modules.auth.dependencies import get_current_user
 from app.modules.auth.models import User
-from app.modules.photos.models import Photo, PhotoStatus
+from app.modules.photos.visibility import mapped_photos
 from app.modules.routes.service import current_routes
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 from PIL import Image, ImageDraw
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter()
@@ -24,16 +23,7 @@ async def export_geojson(
     db: AsyncSession = Depends(get_db),
     _user: User = Depends(get_current_user),
 ):
-    photo_query = select(Photo).where(
-        Photo.status == PhotoStatus.APPROVED,
-        Photo.latitude.is_not(None),
-        Photo.longitude.is_not(None),
-        Photo.location_authorized.is_(True),
-    )
-    if team_id:
-        photo_query = photo_query.where(Photo.team_id == team_id)
-    if travel_day:
-        photo_query = photo_query.where(Photo.travel_day == travel_day)
+    photo_query = mapped_photos(team_id, travel_day)
     photos = (await db.execute(photo_query)).scalars().all()
     routes = await current_routes(db, team_id, travel_day)
     features = []
@@ -88,16 +78,7 @@ async def export_png(
     db: AsyncSession = Depends(get_db),
     _user: User = Depends(get_current_user),
 ):
-    photo_query = select(Photo).where(
-        Photo.status == PhotoStatus.APPROVED,
-        Photo.latitude.is_not(None),
-        Photo.longitude.is_not(None),
-        Photo.location_authorized.is_(True),
-    )
-    if team_id:
-        photo_query = photo_query.where(Photo.team_id == team_id)
-    if travel_day:
-        photo_query = photo_query.where(Photo.travel_day == travel_day)
+    photo_query = mapped_photos(team_id, travel_day)
     routes = await current_routes(db, team_id, travel_day)
     photos = (await db.execute(photo_query)).scalars().all()
     image = Image.new("RGB", (1200, 800), "white")

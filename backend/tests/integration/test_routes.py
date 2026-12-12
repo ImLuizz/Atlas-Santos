@@ -113,6 +113,24 @@ async def test_approved_route_is_invalidated_after_withdrawal(
         await client.post("/api/v1/routes/revisions", params=params, json=payload)
     ).status_code == 409
 
+    await login("ana")
+    revoked = await client.patch(
+        f"/api/v1/photos/{ids[1]}", json={"location_authorized": False}
+    )
+    assert revoked.status_code == 200
+    await login("marina")
+    assert (await client.post(f"/api/v1/photos/{ids[1]}/approve")).status_code == 200
+    gallery = await client.get("/api/v1/photos", params=params)
+    assert gallery.headers["cache-control"] == "private, no-store"
+    assert gallery.json()[0]["latitude"] is None
+    assert gallery.json()[0]["longitude"] is None
+    assert (await client.get("/api/v1/routes", params=params)).json() == []
+    assert (await client.get(geo, params=params)).json()["features"] == []
+    png = await client.get("/api/v1/exports/png", params=params)
+    assert png.headers["cache-control"] == "private, no-store"
+    with Image.open(BytesIO(png.content)) as atlas:
+        assert not any(color == (220, 38, 38) for _, color in atlas.getcolors(4096))
+
 
 async def test_worker_recalculates_and_discards_obsolete_responses(
     async_client, db_session, monkeypatch

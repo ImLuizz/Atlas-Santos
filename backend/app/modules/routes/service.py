@@ -3,6 +3,7 @@ from math import cos, hypot, radians
 from uuid import uuid4
 
 from app.modules.photos.models import Photo, PhotoStatus
+from app.modules.photos.visibility import mapped_photos
 from app.modules.routes.models import Route
 from app.modules.teams.models import Team
 from app.worker.models import JobRecord, JobStatus
@@ -39,17 +40,7 @@ def route_distance(paths):
 
 
 async def eligible_photos(db, team_id, travel_day):
-    query = select(Photo).where(
-        Photo.status == PhotoStatus.APPROVED,
-        Photo.location_authorized.is_(True),
-        Photo.latitude.is_not(None),
-        Photo.longitude.is_not(None),
-        Photo.travel_day.is_not(None),
-    )
-    if team_id:
-        query = query.where(Photo.team_id == team_id)
-    if travel_day:
-        query = query.where(Photo.travel_day == travel_day)
+    query = mapped_photos(team_id, travel_day).where(Photo.travel_day.is_not(None))
     return (
         await db.scalars(
             query.order_by(
@@ -132,6 +123,7 @@ async def current_routes(db: AsyncSession, team_id=None, travel_day=None):
 def route_point(photo):
     if (
         photo.status == PhotoStatus.APPROVED
+        and photo.removed_at is None
         and photo.location_authorized
         and photo.longitude is not None
         and photo.latitude is not None
