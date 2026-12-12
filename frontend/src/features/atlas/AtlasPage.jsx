@@ -201,7 +201,6 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
               explorer || ["teams", "groupDetail", "photoDetail"].includes(view)
             )}
           {account.team && link("dashboard", "Meu painel", "image")}
-          {account.team && link("mine", "Minhas fotos", "upload")}
           {link("conclusion", "Conclusão da viagem", "book")}
           {captain && link("review", "Gestão do grupo", "users", management)}
           {admin && link("admin", "Administração", "users")}

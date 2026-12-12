@@ -214,3 +214,19 @@ it("mantém Mapa, Galeria e Equipes e oferece só o filtro de dias", async () =>
   expect(day).toHaveValue("11");
   expect(request.mock.calls.some(([path]) => path === "/api/v1/themes")).toBe(false);
 });
+
+it("abre Minhas fotos pelo Meu painel, sem duplicar o link na barra lateral", async () => {
+  stubApi(async (path) => {
+    if (path === "/api/v1/auth/me") return json(200, user);
+    return json(200, []);
+  });
+  window.history.replaceState(null, "", "/painel");
+  render(<App />);
+  const manage = await screen.findByRole("link", { name: "Gerenciar fotografias" });
+  expect(screen.queryByRole("link", { name: "Minhas fotos", exact: true })).toBeNull();
+  expect(manage).toHaveAttribute("href", "/painel/minhas-fotos");
+  fireEvent.click(manage);
+  expect(
+    await screen.findByRole("heading", { name: "Minhas fotografias" })
+  ).toBeVisible();
+});
