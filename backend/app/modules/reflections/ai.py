@@ -1,6 +1,7 @@
 import asyncio
 import base64
 import json
+import re
 from io import BytesIO
 
 import httpx
@@ -8,6 +9,7 @@ from app.core.config import settings
 from app.db.audit import AuditLog
 from app.db.session import get_db
 from app.integrations.storage.provider import photo_storage
+from app.integrations.usage import DailyLimitReached, reserve_call
 from app.modules.auth.dependencies import get_current_user, require_roles
 from app.modules.auth.models import ParticipantKind, User, UserRole
 from app.modules.photos.models import Photo, PhotoStatus
@@ -40,12 +42,30 @@ CONCLUSION_INSTRUCTION = (
 )
 
 
+def clean_context(value: str | None, limit: int) -> str:
+    """Reduz dados pessoais frequentes sem alterar o registro do aluno."""
+    value = (value or "").strip()
+    value = re.sub(
+        r"(?i)https?://\S+|(?<![\w.+-])[\w.+-]+@[\w.-]+\.\w+", "[contato]", value
+    )
+    value = re.sub(r"(?<!\w)@\w[\w.]*", "[perfil]", value)
+    value = re.sub(r"(?<!\d)[+-]?\d{1,3}[.,]\d{4,}(?!\d)", "[local]", value)
+    value = re.sub(
+        r"(?<!\d)(?:\+?\d{1,3}\s*)?\(?\d(?:[.()\s/-]*\d){7,}(?!\d)", "[número]", value
+    )
+    return value[:limit]
+
+
 async def gemini_text(
     payload: dict, unavailable_message: str, separator: str = " "
 ) -> str:
     key = settings.GEMINI_API_KEY
     if not key:
         raise HTTPException(503, unavailable_message)
+    try:
+        await reserve_call("gemini")
+    except DailyLimitReached:
+        raise HTTPException(429, "Limite diário de sugestões atingido.") from None
     try:
         async with httpx.AsyncClient(timeout=18) as client:
             result = await client.post(
@@ -120,7 +140,7 @@ async def suggest_photo_description(
             {
                 "parts": [
                     {"inlineData": {"mimeType": "image/jpeg", "data": encoded}},
-                    {"text": (photo.reflection or "Sem reflexão.")[:800]},
+                    {"text": clean_context(photo.reflection, 500) or "Sem reflexão."},
                 ]
             }
         ],
@@ -208,16 +228,16 @@ async def draft_conclusion(
     reflections = []
     captions = []
     for day, caption, reflection in rows:
-        record = {"dia_da_viagem": day, "legenda": (caption or "").strip()[:300]}
-        reflection = (reflection or "").strip()
+        record = {"dia_da_viagem": day, "legenda": clean_context(caption, 200)}
+        reflection = clean_context(reflection, 500)
         if reflection:
-            reflections.append({**record, "reflexao": reflection[:700]})
+            reflections.append({**record, "reflexao": reflection})
         elif record["legenda"]:
             captions.append(record)
     if len(reflections) < 3:
         return {"status": "insufficient", "draft_text": None}
 
-    records = sample_trip_records(reflections, 60) + sample_trip_records(captions, 20)
+    records = sample_trip_records(reflections, 30) + sample_trip_records(captions, 10)
     # Release the database connection while waiting on the external API.
     await db.rollback()
     draft = await gemini_text(

@@ -36,6 +36,9 @@ def override_settings():
 def temporary_media(tmp_path, monkeypatch):
     from app.integrations.storage.provider import photo_storage
 
+    monkeypatch.setattr(
+        "app.integrations.usage.async_session_factory", TestingSessionLocal
+    )
     monkeypatch.setattr(settings, "STORAGE_LOCAL_DIR", str(tmp_path))
     monkeypatch.setattr(settings, "STORAGE_ENDPOINT_URL", None)
     photo_storage.cache_clear()

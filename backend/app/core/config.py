@@ -58,6 +58,8 @@ class Settings(BaseSettings):
     PRESIGNED_DOWNLOAD_TTL_MINUTES: int = Field(default=5)
     GEMINI_API_KEY: SecretStr | None = None
     MAPBOX_ACCESS_TOKEN: SecretStr | None = None
+    GEMINI_DAILY_LIMIT: int = Field(default=100, ge=0)
+    MAPBOX_DIRECTIONS_DAILY_LIMIT: int = Field(default=1000, ge=0)
     JOB_TIMEOUT_SECONDS: int = Field(default=300, gt=0)
 
     @property
