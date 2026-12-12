@@ -1,6 +1,9 @@
 from typing import Annotated, Literal
 
+import httpx
 from app.db.session import get_db
+from app.integrations.routing.mapbox import MapboxWalking
+from app.integrations.usage import DailyLimitReached
 from app.modules.auth.dependencies import get_current_user, require_team_captain
 from app.modules.auth.models import User
 from app.modules.routes.models import Route
@@ -24,6 +27,32 @@ router = APIRouter()
 Position = tuple[
     Annotated[float, Field(ge=-180, le=180)], Annotated[float, Field(ge=-90, le=90)]
 ]
+
+
+class Suggestion(BaseModel):
+    positions: list[Position] = Field(min_length=2, max_length=25)
+    profile: Literal["walking", "driving"]
+
+
+@router.post("/suggestion")
+async def suggest_route(
+    payload: Suggestion,
+    _user: User = Depends(get_current_user),
+):
+    try:
+        result = await MapboxWalking().directions(
+            [(lat, lon) for lon, lat in payload.positions], payload.profile
+        )
+    except DailyLimitReached:
+        raise HTTPException(429, "Limite diário de trajetos atingido.") from None
+    except (httpx.HTTPError, ValueError, RuntimeError, KeyError, IndexError, TypeError):
+        raise HTTPException(
+            503, "Não foi possível calcular o trajeto pelas ruas."
+        ) from None
+    return {
+        "coordinates": result.geometry_geojson["coordinates"],
+        "distance": result.estimated_distance_meters,
+    }
 
 
 class Stop(BaseModel):

@@ -33,7 +33,10 @@ function TravelLegNote({ leg }) {
   );
 }
 
-function useArrivalPaths(plan) {
+function useArrivalPaths(input) {
+  // A atualização periódica da galeria mantém o trajeto se as paradas não mudaram.
+  const key = JSON.stringify(input ?? null);
+  const plan = useMemo(() => JSON.parse(key), [key]);
   const [result, setResult] = useState(null);
   useEffect(() => {
     if (!plan) return;

@@ -1,5 +1,6 @@
 from itertools import groupby
 from math import isfinite
+from typing import Literal
 
 import httpx
 from app.core.config import settings
@@ -7,11 +8,19 @@ from app.integrations.routing.base import (
     PedestrianRoutingAdapter,
     RouteReconstructionResult,
 )
+from app.integrations.usage import reserve_call
 
 
 class MapboxWalking(PedestrianRoutingAdapter):
     async def calculate_pedestrian_path(
         self, waypoints: list[tuple[float, float]]
+    ) -> RouteReconstructionResult:
+        return await self.directions(waypoints, "walking")
+
+    async def directions(
+        self,
+        waypoints: list[tuple[float, float]],
+        profile: Literal["walking", "driving"],
     ) -> RouteReconstructionResult:
         waypoints = [point for point, _ in groupby(waypoints)]
         if not waypoints:
@@ -24,7 +33,7 @@ class MapboxWalking(PedestrianRoutingAdapter):
                     "coordinates": [[lng, lat], [lng, lat]],
                 },
                 estimated_distance_meters=0,
-                provider_name="mapbox/walking",
+                provider_name=f"mapbox/{profile}",
             )
         token = settings.MAPBOX_ACCESS_TOKEN
         if not token or not token.get_secret_value():
@@ -41,8 +50,9 @@ class MapboxWalking(PedestrianRoutingAdapter):
                 coords = ";".join(
                     f"{lng:.6f},{lat:.6f}" for lat, lng in waypoints[start : start + 25]
                 )
+                await reserve_call("directions")
                 response = await client.get(
-                    "https://api.mapbox.com/directions/v5/mapbox/walking/" + coords,
+                    f"https://api.mapbox.com/directions/v5/mapbox/{profile}/{coords}",
                     params=params,
                 )
                 response.raise_for_status()
@@ -69,5 +79,5 @@ class MapboxWalking(PedestrianRoutingAdapter):
         return RouteReconstructionResult(
             geometry_geojson={"type": "LineString", "coordinates": path},
             estimated_distance_meters=distance,
-            provider_name="mapbox/walking",
+            provider_name=f"mapbox/{profile}",
         )
