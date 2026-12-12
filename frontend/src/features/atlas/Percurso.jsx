@@ -84,6 +84,7 @@ export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
         routeSegments={segments}
         travelSegment={arrival?.road ? { ...leg, points: arrival.road } : leg}
         orderedPhotos={timeline}
+        mapDay={day}
         showHotel
         teamName={team.name}
       />

@@ -43,6 +43,7 @@ export default function SantosMap({
   routeSegments,
   travelSegment,
   orderedPhotos = empty,
+  mapDay,
   showHotel,
   teamName,
   onMapClick,
@@ -304,6 +305,7 @@ export default function SantosMap({
       {preview && (
         <MapPhotoPreview
           photo={preview}
+          mapDay={mapDay}
           teamName={teamName}
           closeButton={closeButton}
           onClose={closePreview}
@@ -313,7 +315,7 @@ export default function SantosMap({
   );
 }
 
-function MapPhotoPreview({ photo, teamName, closeButton, onClose }) {
+function MapPhotoPreview({ photo, mapDay, teamName, closeButton, onClose }) {
   const title = photoTitle(photo);
   const description = photo.ai_description || photo.reflection;
   const date = photo.captured_at
@@ -345,7 +347,7 @@ function MapPhotoPreview({ photo, teamName, closeButton, onClose }) {
         <h2>{title}</h2>
         {description && <p className="map-photo-description">{description}</p>}
         {details && <p className="map-photo-details">{details}</p>}
-        <a href={photoPath(photo)}>
+        <a href={photoPath(photo, { day: mapDay })}>
           Ver registro completo <span aria-hidden="true">›</span>
         </a>
       </div>

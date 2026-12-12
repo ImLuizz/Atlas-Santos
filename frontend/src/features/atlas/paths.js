@@ -28,3 +28,16 @@ export function canOpen(view, user) {
   if (["route", "descriptions", "review"].includes(view)) return user.role === "capitao";
   return Boolean(view);
 }
+
+export function atlasDay(value) {
+  return /^(?:[5-9]|10|11)$/.test(value || "") ? value : "";
+}
+
+export function photoBackLink(search) {
+  const params = new URLSearchParams(search);
+  if (params.get("origem") !== "mapa") {
+    return { href: atlasPaths.gallery, label: "Voltar à galeria" };
+  }
+  const day = atlasDay(params.get("dia"));
+  return { href: atlasPaths.map + (day ? "?dia=" + day : ""), label: "Voltar ao mapa" };
+}

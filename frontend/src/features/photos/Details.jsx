@@ -11,6 +11,7 @@ import {
   useAction,
   useResource,
 } from "../atlas/Screen";
+import { photoBackLink } from "../atlas/paths";
 import { TeamMembers } from "../atlas/TeamMembers";
 import CoordinateFields, { readCoordinates } from "./CoordinateFields";
 const SantosMap = React.lazy(() => import("../atlas/SantosMap"));
@@ -96,10 +97,11 @@ export function PhotoDetail({ account, id, onSessionExpired }) {
     "/api/v1/photos/" + encodeURIComponent(id),
     onSessionExpired
   );
+  const back = photoBackLink(window.location.search);
   return (
     <>
-      <a href="/galeria" className="back">
-        ← Voltar à galeria
+      <a href={back.href} className="back">
+        ← {back.label}
       </a>
       <Loaded resource={resource}>
         {(p) => (

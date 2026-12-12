@@ -12,7 +12,7 @@ import "./screens.css";
 import { profileLabel } from "./TeamMembers";
 import "./atlas.css";
 import "./navigation.css";
-import { atlasPaths, atlasView } from "./paths";
+import { atlasDay, atlasPaths, atlasView } from "./paths";
 import Conclusion from "../admin/Conclusion";
 import Dashboard from "./Dashboard";
 
@@ -78,7 +78,9 @@ function Icon({ name, size = 20 }) {
 export default function AtlasPage({ account, onLogout, leaving, onSessionExpired }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [day, setDay] = useState("");
+  const [day, setDay] = useState(() =>
+    atlasDay(new URLSearchParams(window.location.search).get("dia"))
+  );
   const [view, setView] = useState(() => atlasView(window.location.pathname) || "map");
   const mobileButton = useRef(null);
   const closeButton = useRef(null);

@@ -230,3 +230,37 @@ it("abre Minhas fotos pelo Meu painel, sem duplicar o link na barra lateral", as
     await screen.findByRole("heading", { name: "Minhas fotografias" })
   ).toBeVisible();
 });
+
+it.each([
+  ["?origem=mapa&dia=5", "Voltar ao mapa", "/mapa?dia=5"],
+  ["?origem=mapa&dia=nao", "Voltar ao mapa", "/mapa"],
+  ["", "Voltar à galeria", "/galeria"],
+])("volta à origem ao sair de um registro (%s)", async (query, label, href) => {
+  stubApi(async (path) => {
+    if (path === "/api/v1/auth/me") return json(200, user);
+    if (path === "/api/v1/photos/registro")
+      return json(200, {
+        id: "registro",
+        caption: "Vista de Santos",
+        status: "approved",
+      });
+    return json(404, {});
+  });
+  window.history.replaceState(null, "", "/fotos/registro" + query);
+  render(<App />);
+  expect(await screen.findByRole("link", { name: "← " + label })).toHaveAttribute(
+    "href",
+    href
+  );
+  expect(await screen.findByRole("heading", { name: "Vista de Santos" })).toBeVisible();
+});
+
+it("reabre o mapa com o mesmo filtro de dia", async () => {
+  stubApi(async (path) => {
+    if (path === "/api/v1/auth/me") return json(200, user);
+    return json(404, {});
+  });
+  window.history.replaceState(null, "", "/mapa?dia=5");
+  render(<App />);
+  expect(await screen.findByLabelText("Filtrar por dia")).toHaveValue("5");
+});

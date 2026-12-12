@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { apiFetch } from "../../lib/api-client";
+import { atlasDay } from "./paths";
 export function useResource(path, onExpired, refreshWhileVisible = false) {
   const [version, setVersion] = useState(0),
     [result, setResult] = useState({});
@@ -121,8 +122,13 @@ export function useAction(onExpired) {
 export function photoTitle(photo) {
   return photo.caption || "Fotografia sem legenda";
 }
-export function photoPath(photo) {
-  return "/fotos/" + encodeURIComponent(photo.id);
+export function photoPath(photo, mapSource) {
+  const path = "/fotos/" + encodeURIComponent(photo.id);
+  if (!mapSource) return path;
+  const params = new URLSearchParams({ origem: "mapa" });
+  const day = atlasDay(mapSource.day);
+  if (day) params.set("dia", day);
+  return path + "?" + params;
 }
 export function photoImage(photo) {
   return "/api/v1/photos/" + encodeURIComponent(photo.id) + "/image";
