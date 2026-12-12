@@ -355,32 +355,100 @@ export default function PhotoWorkspace({ view, account, onSessionExpired }) {
   );
 }
 
+const orientations = [
+  ["horizontal", "Horizontais"],
+  ["vertical", "Verticais"],
+  ["all", "Todas"],
+];
+
 export function Gallery({ resource, photos }) {
+  const [filter, setFilter] = useState("horizontal");
+  const [formats, setFormats] = useState(() => new Map());
+  const visible =
+    filter === "all" ? photos : photos.filter((p) => formats.get(p.id) === filter);
+  // Inspect the remaining thumbnails in small batches when a category is selected.
+  // No extra endpoint and no re-encoding of the original.
+  const pending =
+    filter === "all" ? [] : photos.filter((p) => !formats.has(p.id)).slice(0, 4);
+  const hasSquare = photos.some((p) => formats.get(p.id) === "square");
+  const choices =
+    hasSquare || filter === "square"
+      ? [...orientations, ["square", "Quadradas"]]
+      : orientations;
+
+  function measure(id, image) {
+    const { naturalWidth: w, naturalHeight: h } = image;
+    const format =
+      !w || !h ? "unknown" : w === h ? "square" : w > h ? "horizontal" : "vertical";
+    setFormats((last) => {
+      if (last.get(id) === format) return last;
+      return new Map(last).set(id, format);
+    });
+  }
+
   return (
     <Loaded resource={resource}>
       {() =>
         photos.length ? (
-          <div className="photo-grid">
-            {photos.map((p) => (
-              <article className="photo-card" key={p.id}>
-                <a href={photoPath(p)}>
-                  <div className="gallery-thumbnail">
-                    <img
-                      loading="lazy"
-                      decoding="async"
-                      src={photoImage(p)}
-                      alt={photoTitle(p)}
-                    />
-                  </div>
-                  <div className="photo-copy">
-                    <h2>{photoTitle(p)}</h2>
-                    {p.travel_day && <small>{p.travel_day + 4} de outubro</small>}
-                    {p.reflection && <blockquote>{p.reflection}</blockquote>}
-                  </div>
-                </a>
-              </article>
-            ))}
-          </div>
+          <>
+            <div
+              className="gallery-orientations"
+              role="group"
+              aria-label="Orientação das fotos"
+            >
+              {choices.map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={filter === value}
+                  onClick={() => setFilter(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div hidden>
+              {pending.map((p) => (
+                <img
+                  key={p.id}
+                  src={photoImage(p)}
+                  alt=""
+                  onLoad={(e) => measure(p.id, e.currentTarget)}
+                  onError={() => measure(p.id, {})}
+                />
+              ))}
+            </div>
+            {!!pending.length && <p role="status">Separando as fotos por orientação…</p>}
+            {visible.length ? (
+              <div className="photo-grid" data-orientation={filter}>
+                {visible.map((p) => (
+                  <article className="photo-card" key={p.id}>
+                    <a href={photoPath(p)}>
+                      <div className="gallery-thumbnail" data-format={formats.get(p.id)}>
+                        <img
+                          loading="lazy"
+                          decoding="async"
+                          src={photoImage(p)}
+                          alt={photoTitle(p)}
+                          onLoad={(e) => measure(p.id, e.currentTarget)}
+                          onError={() => measure(p.id, {})}
+                        />
+                      </div>
+                      <div className="photo-copy">
+                        <h2>{photoTitle(p)}</h2>
+                        {p.travel_day && <small>{p.travel_day + 4} de outubro</small>}
+                        {p.reflection && <blockquote>{p.reflection}</blockquote>}
+                      </div>
+                    </a>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              !pending.length && (
+                <p className="photo-empty">Nenhuma fotografia nessa orientação.</p>
+              )
+            )}
+          </>
         ) : (
           <p className="photo-empty">{empty.gallery}</p>
         )
