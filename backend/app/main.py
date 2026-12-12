@@ -6,6 +6,7 @@ from app.api.v1.endpoints import health as health_endpoint
 from app.api.v1.router import api_v1_router
 from app.core.config import settings
 from app.core.logging import setup_logging
+from app.modules.photos.limits import UploadLimits
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
@@ -47,6 +48,8 @@ def create_app() -> FastAPI:
             return await request_validation_exception_handler(request, exc)
         # Pydantic includes rejected input values, which may contain a password.
         return JSONResponse(status_code=422, content={"detail": "Dados inválidos."})
+
+    app.add_middleware(UploadLimits)
 
     @app.middleware("http")
     async def private_responses(request: Request, call_next):

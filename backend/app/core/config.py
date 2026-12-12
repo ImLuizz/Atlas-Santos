@@ -50,7 +50,9 @@ class Settings(BaseSettings):
 
     # Operational Parameters (Configurable proposals)
     DEFAULT_PHOTO_QUOTA: int = Field(default=20)
-    MAX_UPLOAD_SIZE_MB: int = Field(default=15)
+    MAX_UPLOAD_SIZE_MB: int = Field(default=15, gt=0)
+    MAX_UPLOAD_PIXELS: int = Field(default=50_000_000, gt=0)
+    MAX_CONCURRENT_UPLOADS: int = Field(default=1, ge=1, le=8)
     RESERVATION_TTL_MINUTES: int = Field(default=30)
     PRESIGNED_UPLOAD_TTL_MINUTES: int = Field(default=10)
     PRESIGNED_DOWNLOAD_TTL_MINUTES: int = Field(default=5)

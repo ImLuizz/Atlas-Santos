@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from datetime import UTC, datetime
 from io import BytesIO
@@ -34,6 +35,15 @@ def read_photo(content: bytes) -> tuple[Image.Exif, bytes]:
             if source.format not in ALLOWED_FORMATS:
                 raise HTTPException(
                     status_code=415, detail="Use uma fotografia JPG, PNG ou WebP."
+                )
+            if (
+                max(source.size) > 16_384
+                or source.width * source.height > settings.MAX_UPLOAD_PIXELS
+                or getattr(source, "is_animated", False)
+            ):
+                raise HTTPException(
+                    status_code=413,
+                    detail="Use uma foto estática de resolução menor.",
                 )
             source.verify()
         with Image.open(BytesIO(content)) as source:
@@ -92,7 +102,7 @@ async def upload_photo(
         )
     if not content:
         raise HTTPException(status_code=422, detail="Arquivo vazio.")
-    exif, preview = read_photo(content)
+    exif, preview = await asyncio.to_thread(read_photo, content)
     exif_present = bool(exif)
     exif_private = (
         {
