@@ -364,7 +364,14 @@ export function Gallery({ resource, photos }) {
             {photos.map((p) => (
               <article className="photo-card" key={p.id}>
                 <a href={photoPath(p)}>
-                  <img loading="lazy" src={photoImage(p)} alt={photoTitle(p)} />
+                  <div className="gallery-thumbnail">
+                    <img
+                      loading="lazy"
+                      decoding="async"
+                      src={photoImage(p)}
+                      alt={photoTitle(p)}
+                    />
+                  </div>
                   <div className="photo-copy">
                     <h2>{photoTitle(p)}</h2>
                     {p.travel_day && <small>{p.travel_day + 4} de outubro</small>}

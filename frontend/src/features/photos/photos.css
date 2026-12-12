@@ -161,7 +161,40 @@ body:has(.photo-batch-dialog[open]),
   margin-top: 1.25rem;
 }
 .photo-grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 235px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr));
+  gap: 0.875rem;
+}
+.photo-grid .photo-card > a {
+  display: block;
+  height: 100%;
+}
+.gallery-thumbnail {
+  aspect-ratio: 4 / 3;
+  width: 100%;
+  overflow: hidden;
+  background: #e6ebe8;
+}
+.gallery-thumbnail > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.photo-grid .photo-copy {
+  padding: 0.8rem 0.9rem 0.95rem;
+}
+.photo-grid .photo-copy h2 {
+  margin: 0 0 0.3rem;
+  font-size: 1rem;
+  line-height: 1.35;
+  font-weight: 650;
+}
+.photo-grid .photo-copy blockquote {
+  margin-top: 0.5rem;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
 }
 .photo-card {
   overflow: hidden;
