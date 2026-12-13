@@ -25,7 +25,12 @@ vi.mock("@deck.gl/layers", () => {
       this.props = props;
     }
   }
-  return { ScatterplotLayer: Layer, PathLayer: Layer, TextLayer: Layer };
+  return {
+    IconLayer: Layer,
+    ScatterplotLayer: Layer,
+    PathLayer: Layer,
+    TextLayer: Layer,
+  };
 });
 vi.mock("mapbox-gl", () => ({
   default: {
@@ -66,9 +71,14 @@ it("shows chronological pin labels and pages through the grouped photos", async 
   await waitFor(() => expect(setProps).toHaveBeenCalled());
   const layers = setProps.mock.lastCall[0].layers.map((layer) => layer.props);
   const labels = layers.find(({ id }) => id === "ordem-das-fotos");
-  expect(labels.data.map(labels.getText)).toEqual(["1", "3"]);
+  expect(labels.data.map(labels.getText)).toEqual(["1", "2"]);
   const pins = layers.find(({ id }) => id === "fotografias");
+  expect(pins.getIcon(pins.data[0]).id).toBe("photo-pin");
   act(() => pins.onClick({ object: pins.data[0] }));
+  const activePins = setProps.mock.lastCall[0].layers.find(
+    (layer) => layer.props.id === "fotografias"
+  ).props;
+  expect(activePins.getIcon(activePins.data[0]).id).toBe("active-photo-pin");
 
   expect(screen.getByText("1 / 2")).toBeVisible();
   const next = screen.getByRole("button", { name: "Próxima foto" });

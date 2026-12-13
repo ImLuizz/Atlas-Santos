@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { MapboxOverlay } from "@deck.gl/mapbox";
-import { ScatterplotLayer, PathLayer, TextLayer } from "@deck.gl/layers";
+import { IconLayer, ScatterplotLayer, PathLayer, TextLayer } from "@deck.gl/layers";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { config } from "../../lib/config";
@@ -24,6 +24,32 @@ const santosView = {
 const empty = [];
 const hotelPoint = [hotelPosition];
 const routeColor = dayColors[0];
+const pinSize = 36;
+
+function photoPin(id, fill, edge) {
+  return {
+    id,
+    width: 64,
+    height: 76,
+    anchorY: 70,
+    url:
+      "data:image/svg+xml," +
+      encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="76" viewBox="0 0 64 76">' +
+          '<path d="M32 7C17 7 6 18 6 33c0 17 16 31 23 39a4 4 0 0 0 6 0c7-8 23-22 23-39C58 18 47 7 32 7Z" fill="#0e2d3a" fill-opacity=".25"/>' +
+          '<path d="M32 4C17 4 6 15 6 30c0 16 15 30 23 39a4 4 0 0 0 6 0c8-9 23-23 23-39C58 15 47 4 32 4Z" fill="' +
+          fill +
+          '" stroke="white" stroke-width="3.5"/>' +
+          '<circle cx="32" cy="30" r="18" fill="none" stroke="' +
+          edge +
+          '" stroke-width="2"/>' +
+          "</svg>"
+      ),
+  };
+}
+
+const defaultPhotoPin = photoPin("photo-pin", "#173b4b", "#729c9b");
+const selectedPhotoPin = photoPin("active-photo-pin", "#2f7568", "#b6dbbb");
 
 function routeArrows(segments) {
   return segments.flatMap(({ day, points, color }) => {
@@ -245,19 +271,17 @@ export default function SantosMap({
           getPixelOffset: [0, -9],
           fontWeight: 700,
         }),
-        new ScatterplotLayer({
+        new IconLayer({
           id: "fotografias",
           data: areas,
           getPosition: (area) => area.position,
-          radiusUnits: "pixels",
-          getRadius: (area) => (area.order ? 12 : area.photos.length > 1 ? 9 : 7),
-          getFillColor: (area) =>
-            area.photos.some((p) => p.id === previewId) ? [17, 111, 103] : [192, 98, 43],
-          updateTriggers: { getFillColor: previewId },
-          stroked: true,
-          lineWidthUnits: "pixels",
-          getLineWidth: 2,
-          getLineColor: [255, 255, 255],
+          sizeUnits: "pixels",
+          getSize: pinSize,
+          getIcon: (area) =>
+            area.photos.some((p) => p.id === previewId)
+              ? selectedPhotoPin
+              : defaultPhotoPin,
+          updateTriggers: { getIcon: previewId },
           pickable: !onMapClick,
           onClick: ({ object }) => {
             if (object)
@@ -273,10 +297,12 @@ export default function SantosMap({
           data: areas.filter((area) => area.order),
           getPosition: (area) => area.position,
           getText: (area) => String(area.order),
-          characterSet: "0123456789",
+          characterSet: [..."0123456789"],
           getSize: 12,
+          getPixelOffset: [0, -19],
           getColor: [255, 255, 255],
-          fontWeight: 700,
+          fontFamily: "system-ui, sans-serif",
+          fontWeight: 750,
         }),
         new ScatterplotLayer({
           id: "hotel-atlantico",
