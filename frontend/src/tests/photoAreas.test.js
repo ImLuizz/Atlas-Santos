@@ -31,7 +31,7 @@ it("groups an area without dropping photos or using a fictitious center", () => 
   expect(screenRadiusMeters(11, a[1])).toBeGreaterThan(screenRadiusMeters(17, a[1]));
 });
 
-it("labels each pin by the first photo's chronological position, not its size", () => {
+it("labels consecutive pins in first-visit order, regardless of the photo count", () => {
   const first = photo("first", a);
   const second = photo("second", near);
   const third = photo("third", b);
@@ -41,11 +41,11 @@ it("labels each pin by the first photo's chronological position, not its size", 
 
   expect(actual.map(({ order, photos }) => [order, photos.map(({ id }) => id)])).toEqual([
     [1, ["first", "second", "revisit"]],
-    [3, ["third"]],
+    [2, ["third"]],
   ]);
   expect(
     orderedPhotoAreas([third, first], chronology, 45).map((area) => area.order)
-  ).toEqual([1, 3]);
+  ).toEqual([1, 2]);
   expect(orderedPhotoAreas(chronology, chronology, 1).map((area) => area.order)).toEqual([
     1, 2, 3,
   ]);

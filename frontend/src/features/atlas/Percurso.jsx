@@ -103,8 +103,8 @@ export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
         {chronology.length > 0 && (
           <span>
             {day
-              ? "Pins numerados pela ordem dos registros do dia"
-              : "A numeração recomeça a cada dia. Pins de vários dias não têm número."}
+              ? "Pins em sequência pela primeira passagem em cada local do dia"
+              : "A numeração dos locais recomeça a cada dia. Locais de vários dias não têm número."}
           </span>
         )}
         {leg && (
