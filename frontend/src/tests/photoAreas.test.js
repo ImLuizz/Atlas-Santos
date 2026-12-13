@@ -108,3 +108,20 @@ it("does not draw a walking link to a distant road record", () => {
     [b, a],
   ]);
 });
+
+it("restarts the pin order per day, and keeps a neutral pin for shared locations", () => {
+  const dayOneFirst = photo("d1-first", a, 1);
+  const dayOneSecond = photo("d1-second", b, 1);
+  const dayTwoFirst = photo("d2-first", near, 2);
+  const dayTwoSecond = photo("d2-second", [-46.34, -23.97], 2);
+  const ordered = [dayOneFirst, dayOneSecond, dayTwoFirst, dayTwoSecond];
+
+  expect(orderedPhotoAreas(ordered, ordered, 45).map((pin) => pin.order)).toEqual([
+    undefined,
+    2,
+    2,
+  ]);
+  expect(
+    orderedPhotoAreas(ordered.slice(2), ordered, 45).map((pin) => pin.order)
+  ).toEqual([1, 2]);
+});

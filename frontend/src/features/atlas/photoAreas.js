@@ -59,14 +59,28 @@ export function photoAreas(photos, radius = areaRadiusMeters) {
 
 // Use the same chronology as the timeline, never the number of photos in a pin.
 export function orderedPhotoAreas(photos, orderedPhotos, radius) {
-  const order = new Map(orderedPhotos.map((photo, index) => [photo.id, index + 1]));
+  const chronology = new Map();
+  const byDay = new Map();
+  for (const [index, photo] of orderedPhotos.entries()) {
+    const day = photo.travel_day;
+    const order = (byDay.get(day) ?? 0) + 1;
+    byDay.set(day, order);
+    chronology.set(photo.id, { index, day, order });
+  }
   const sequence = [...photos].sort(
-    (a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity)
+    (a, b) =>
+      (chronology.get(a.id)?.index ?? Infinity) -
+      (chronology.get(b.id)?.index ?? Infinity)
   );
-  return photoAreas(sequence, radius).map((area) => ({
-    ...area,
-    order: order.get(area.id),
-  }));
+  return photoAreas(sequence, radius).map((area) => {
+    const first = chronology.get(area.id);
+    const mixedDays =
+      first &&
+      area.photos.some(
+        (photo) => chronology.has(photo.id) && chronology.get(photo.id).day !== first.day
+      );
+    return { ...area, order: mixedDays ? undefined : first?.order };
+  });
 }
 
 // Collapse only adjacent photos at the same stop: a later return still matters.

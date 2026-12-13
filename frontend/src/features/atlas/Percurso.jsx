@@ -101,7 +101,11 @@ export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
       <div className="route-day-legend">
         <span>{hotelLegend(day ? Number(day) - 4 : null)}</span>
         {chronology.length > 0 && (
-          <span>Pins numerados pela ordem do primeiro registro</span>
+          <span>
+            {day
+              ? "Pins numerados pela ordem dos registros do dia"
+              : "A numeração recomeça a cada dia. Pins de vários dias não têm número."}
+          </span>
         )}
         {leg && (
           <span>

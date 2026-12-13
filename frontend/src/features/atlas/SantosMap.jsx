@@ -250,7 +250,7 @@ export default function SantosMap({
           data: areas,
           getPosition: (area) => area.position,
           radiusUnits: "pixels",
-          getRadius: (area) => (area.order ? (area.order >= 100 ? 15 : 12) : 7),
+          getRadius: (area) => (area.order ? 12 : area.photos.length > 1 ? 9 : 7),
           getFillColor: (area) =>
             area.photos.some((p) => p.id === previewId) ? [17, 111, 103] : [192, 98, 43],
           updateTriggers: { getFillColor: previewId },
