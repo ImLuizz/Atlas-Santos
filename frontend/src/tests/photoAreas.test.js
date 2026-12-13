@@ -4,6 +4,7 @@ import {
   approximateSegments,
   consecutiveStops,
   mapFramePoints,
+  orderedPhotoAreas,
   photoAreas,
   screenRadiusMeters,
 } from "../features/atlas/photoAreas";
@@ -28,6 +29,26 @@ it("groups an area without dropping photos or using a fictitious center", () => 
   expect(areas[0].position).toEqual(a);
   expect(areas[0].photos).toEqual(items);
   expect(screenRadiusMeters(11, a[1])).toBeGreaterThan(screenRadiusMeters(17, a[1]));
+});
+
+it("labels each pin by the first photo's chronological position, not its size", () => {
+  const first = photo("first", a);
+  const second = photo("second", near);
+  const third = photo("third", b);
+  const revisit = photo("revisit", a);
+  const chronology = [first, second, third, revisit];
+  const actual = orderedPhotoAreas([third, revisit, second, first], chronology, 45);
+
+  expect(actual.map(({ order, photos }) => [order, photos.map(({ id }) => id)])).toEqual([
+    [1, ["first", "second", "revisit"]],
+    [3, ["third"]],
+  ]);
+  expect(
+    orderedPhotoAreas([third, first], chronology, 45).map((area) => area.order)
+  ).toEqual([1, 3]);
+  expect(orderedPhotoAreas(chronology, chronology, 1).map((area) => area.order)).toEqual([
+    1, 2, 3,
+  ]);
 });
 
 it("keeps chronologically later returns when collapsing nearby stops", () => {

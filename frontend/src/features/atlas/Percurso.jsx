@@ -86,20 +86,23 @@ export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
         }))
     : dayRoutePaths(photos, routes.data, { approximate: true });
   const days = [...new Set(segments.map((segment) => segment.day))].sort();
-  const timeline = day ? geoPhotos(photos) : [];
+  const chronology = useMemo(() => geoPhotos(photos), [photos]);
   return (
     <>
       <SantosMap
         photos={photos}
         routeSegments={segments}
         travelSegment={arrival?.road ? { ...leg, points: arrival.road } : leg}
-        orderedPhotos={timeline}
+        orderedPhotos={chronology}
         mapDay={day}
         showHotel
         teamName={team.name}
       />
       <div className="route-day-legend">
         <span>{hotelLegend(day ? Number(day) - 4 : null)}</span>
+        {chronology.length > 0 && (
+          <span>Pins numerados pela ordem do primeiro registro</span>
+        )}
         {leg && (
           <span>
             <i style={{ backgroundColor: "rgb(" + travelColor.join(",") + ")" }} />
@@ -131,11 +134,11 @@ export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
           aproximadas disponíveis.
         </p>
       )}
-      {timeline.length > 0 && (
+      {day && chronology.length > 0 && (
         <section className="route-timeline" aria-label="Horários dos registros">
           <h2>Horários dos registros</h2>
           <ol>
-            {timeline.map((photo) => (
+            {chronology.map((photo) => (
               <li key={photo.id}>
                 <strong>{tripTime(photo.captured_at) || "Sem horário"}</strong>{" "}
                 {photoTitle(photo)}

@@ -10,7 +10,7 @@ import { travelColor } from "./travel";
 import {
   mapFramePoints,
   mapPosition,
-  photoAreas,
+  orderedPhotoAreas,
   screenRadiusMeters,
 } from "./photoAreas";
 
@@ -70,8 +70,13 @@ export default function SantosMap({
     [photos]
   );
   const areas = useMemo(
-    () => photoAreas(locatedPhotos, screenRadiusMeters(zoom, santosView.center[1])),
-    [locatedPhotos, zoom]
+    () =>
+      orderedPhotoAreas(
+        locatedPhotos,
+        orderedPhotos,
+        screenRadiusMeters(zoom, santosView.center[1])
+      ),
+    [locatedPhotos, orderedPhotos, zoom]
   );
   const selectedArea = onMapClick
     ? undefined
@@ -202,11 +207,6 @@ export default function SantosMap({
       };
     }
     const segments = routeSegments || paths.map((points) => ({ points }));
-    const sequence = new Map(orderedPhotos.map((photo, i) => [photo.id, i + 1]));
-    const numberedAreas = areas.map((area) => ({
-      ...area,
-      order: area.photos.map((photo) => sequence.get(photo.id)).find(Boolean),
-    }));
     const travel = travelSegment ? [{ ...travelSegment, color: travelColor }] : empty;
     overlayRef.current.setProps({
       layers: [
@@ -232,7 +232,7 @@ export default function SantosMap({
         new TextLayer({
           id: "sentido-do-percurso",
           data: routeArrows(
-            orderedPhotos.length
+            mapDay && orderedPhotos.length
               ? [...segments.filter((s) => !s.approximate), ...travel]
               : travel
           ),
@@ -247,10 +247,10 @@ export default function SantosMap({
         }),
         new ScatterplotLayer({
           id: "fotografias",
-          data: numberedAreas,
+          data: areas,
           getPosition: (area) => area.position,
           radiusUnits: "pixels",
-          getRadius: (area) => (area.photos.length > 1 ? 13 : 7),
+          getRadius: (area) => (area.order ? (area.order >= 100 ? 15 : 12) : 7),
           getFillColor: (area) =>
             area.photos.some((p) => p.id === previewId) ? [17, 111, 103] : [192, 98, 43],
           updateTriggers: { getFillColor: previewId },
@@ -270,22 +270,10 @@ export default function SantosMap({
         }),
         new TextLayer({
           id: "ordem-das-fotos",
-          data: numberedAreas.filter((area) => area.order && area.photos.length === 1),
+          data: areas.filter((area) => area.order),
           getPosition: (area) => area.position,
           getText: (area) => String(area.order),
-          getColor: [18, 53, 65],
-          getSize: 13,
-          getPixelOffset: [0, -16],
-          fontWeight: 700,
-          background: true,
-          getBackgroundColor: [255, 255, 255, 230],
-          backgroundPadding: [3, 1],
-        }),
-        new TextLayer({
-          id: "total-de-fotos-por-area",
-          data: numberedAreas.filter((area) => area.photos.length > 1),
-          getPosition: (area) => area.position,
-          getText: (area) => String(area.photos.length),
+          characterSet: "0123456789",
           getSize: 12,
           getColor: [255, 255, 255],
           fontWeight: 700,

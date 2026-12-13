@@ -57,6 +57,18 @@ export function photoAreas(photos, radius = areaRadiusMeters) {
   return groups;
 }
 
+// Use the same chronology as the timeline, never the number of photos in a pin.
+export function orderedPhotoAreas(photos, orderedPhotos, radius) {
+  const order = new Map(orderedPhotos.map((photo, index) => [photo.id, index + 1]));
+  const sequence = [...photos].sort(
+    (a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity)
+  );
+  return photoAreas(sequence, radius).map((area) => ({
+    ...area,
+    order: order.get(area.id),
+  }));
+}
+
 // Collapse only adjacent photos at the same stop: a later return still matters.
 export function consecutiveStops(positions, radius = areaRadiusMeters) {
   const result = [];
