@@ -6,7 +6,7 @@ from app.core.config import settings
 
 def setup_logging() -> None:
     """Configure structured logging for the application."""
-    log_level = logging.DEBUG if settings.DEBUG else logging.INFO
+    log_level = logging.DEBUG if settings.local_debug else logging.INFO
     log_format = "%(asctime)s | %(levelname)-8s | %(name)s:%(lineno)d - %(message)s"
 
     logging.basicConfig(

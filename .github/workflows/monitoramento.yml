@@ -1,0 +1,29 @@
+name: Monitoramento do Atlas
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "8,23,38,53 * * * *"
+
+permissions: {}
+
+jobs:
+  producao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    env:
+      ATLAS: https://atlas-santos.vercel.app
+    steps:
+      - name: Página inicial
+        run: curl -fsS --max-time 15 --retry 2 "$ATLAS/" | grep -qi 'Atlas Santos'
+      - name: API e PostgreSQL pelo proxy
+        if: always()
+        run: curl -fsS --max-time 15 --retry 2 "$ATLAS/api/v1/health" | jq -e '.status == "healthy" and .database == "connected"'
+      - name: Fila de trajetos
+        if: always()
+        run: curl -fsS --max-time 15 --retry 1 "$ATLAS/api/v1/health/queue" | jq -e '.status == "healthy"'
+      - name: Consumo abaixo de 80% das cotas diárias
+        if: always()
+        run: curl -fsS --max-time 15 "$ATLAS/api/v1/health/usage" | jq -e '.status == "healthy"'
+      - name: Cópia de fotos quando habilitada
+        if: always()
+        run: curl -fsS --max-time 15 "$ATLAS/api/v1/health/media-backup" | jq -e '.status == "healthy" or .status == "disabled"'

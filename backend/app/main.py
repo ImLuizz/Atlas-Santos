@@ -36,9 +36,9 @@ def create_app() -> FastAPI:
             "Atlas Santos Backend API — Monólito Modular para Cartografia Colaborativa "
             "do Estudo do Meio em Santos (05-11/10/2026)."
         ),
-        docs_url="/docs" if settings.DEBUG else None,
-        redoc_url="/redoc" if settings.DEBUG else None,
-        openapi_url="/openapi.json" if settings.DEBUG else None,
+        docs_url="/docs" if settings.local_debug else None,
+        redoc_url="/redoc" if settings.local_debug else None,
+        openapi_url="/openapi.json" if settings.local_debug else None,
         lifespan=lifespan,
     )
 

@@ -70,6 +70,10 @@ class Settings(BaseSettings):
     JOB_TIMEOUT_SECONDS: int = Field(default=300, gt=0)
 
     @property
+    def local_debug(self) -> bool:
+        return self.DEBUG and self.ENVIRONMENT in {"development", "test"}
+
+    @property
     def allows_test_accounts(self) -> bool:
         return self.ENVIRONMENT in {"development", "test", "staging"}
 

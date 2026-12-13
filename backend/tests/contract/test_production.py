@@ -1,0 +1,52 @@
+from datetime import UTC, datetime, timedelta
+
+from app.core.config import settings
+from app.integrations.usage import reserve_call
+from app.main import create_app
+from app.worker.models import JobRecord, JobStatus
+from httpx import ASGITransport, AsyncClient
+
+
+async def test_production_docs_off_even_with_debug(monkeypatch):
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(settings, "DEBUG", True)
+    assert not settings.local_debug
+    async with AsyncClient(
+        transport=ASGITransport(app=create_app()), base_url="http://test"
+    ) as client:
+        for path in ["/docs", "/redoc", "/openapi.json"]:
+            assert (await client.get(path)).status_code == 404
+
+
+async def test_route_health_minimal_and_current(async_client, db_session):
+    path = "/api/v1/health/queue"
+    assert (await async_client.get(path)).status_code == 200
+    old = datetime.now(UTC) - timedelta(hours=1)
+    job = JobRecord(job_type="pedestrian-route", created_at=old)
+    db_session.add(job)
+    await db_session.commit()
+    response = await async_client.get(path)
+    assert response.status_code == 503
+    assert response.json() == {"status": "degraded"}
+    job.status = JobStatus.PROCESSING
+    job.started_at = old
+    await db_session.commit()
+    assert (await async_client.get(path)).status_code == 503
+    job.status = JobStatus.COMPLETED
+    await db_session.commit()
+    assert (await async_client.get(path)).status_code == 200
+
+
+async def test_usage_and_optional_backup(async_client, monkeypatch):
+    path = "/api/v1/health/usage"
+    monkeypatch.setattr(settings, "GEMINI_DAILY_LIMIT", 5)
+    for _ in range(3):
+        await reserve_call("gemini")
+    assert (await async_client.get(path)).status_code == 200
+    await reserve_call("gemini")
+    assert (await async_client.get(path)).status_code == 503
+    path = "/api/v1/health/media-backup"
+    monkeypatch.setattr(settings, "PHOTO_BACKUP_ENABLED", False)
+    assert (await async_client.get(path)).json() == {"status": "disabled"}
+    monkeypatch.setattr(settings, "PHOTO_BACKUP_ENABLED", True)
+    assert (await async_client.get(path)).status_code == 503
