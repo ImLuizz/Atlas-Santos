@@ -380,7 +380,10 @@ function MapPhotoPreview({
     : photo.travel_day && photo.travel_day + 4 + " de outubro";
   const details = [teamName, date].filter(Boolean).join(" · ");
   return (
-    <aside className="map-photo-preview" aria-label="Prévia da fotografia">
+    <aside
+      className={"map-photo-preview" + (area.photos.length > 1 ? " has-photo-pager" : "")}
+      aria-label="Prévia da fotografia"
+    >
       <button
         ref={closeButton}
         type="button"
@@ -390,13 +393,8 @@ function MapPhotoPreview({
       >
         <span aria-hidden="true">×</span>
       </button>
-      <img className="map-photo-thumbnail" src={photoImage(photo)} alt={title} />
-      <div className="map-photo-summary">
-        {statusNames[photo.status] && (
-          <span className={"photo-status " + photo.status}>
-            {statusNames[photo.status]}
-          </span>
-        )}
+      <div className="map-photo-media">
+        <img className="map-photo-thumbnail" src={photoImage(photo)} alt={title} />
         {area.photos.length > 1 && (
           <div
             className="map-photo-pager"
@@ -412,7 +410,7 @@ function MapPhotoPreview({
               <PhotoChevron direction="left" />
             </button>
             <span aria-live="polite">
-              Foto {index + 1} de {area.photos.length}
+              {index + 1} / {area.photos.length}
             </span>
             <button
               type="button"
@@ -423,6 +421,13 @@ function MapPhotoPreview({
               <PhotoChevron direction="right" />
             </button>
           </div>
+        )}
+      </div>
+      <div className="map-photo-summary">
+        {statusNames[photo.status] && (
+          <span className={"photo-status " + photo.status}>
+            {statusNames[photo.status]}
+          </span>
         )}
         <h2>{title}</h2>
         {description && <p className="map-photo-description">{description}</p>}

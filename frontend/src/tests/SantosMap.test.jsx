@@ -70,15 +70,17 @@ it("shows chronological pin labels and pages through the grouped photos", async 
   const pins = layers.find(({ id }) => id === "fotografias");
   act(() => pins.onClick({ object: pins.data[0] }));
 
-  expect(screen.getByText("Foto 1 de 2")).toBeVisible();
+  expect(screen.getByText("1 / 2")).toBeVisible();
+  const next = screen.getByRole("button", { name: "Próxima foto" });
+  expect(next.closest(".map-photo-media")).toContainElement(screen.getByRole("img"));
   expect(screen.getByRole("button", { name: "Foto anterior" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "Próxima foto" }));
-  expect(screen.getByText("Foto 2 de 2")).toBeVisible();
+  expect(screen.getByText("2 / 2")).toBeVisible();
   expect(screen.getByRole("button", { name: "Próxima foto" })).toBeDisabled();
   expect(screen.getByRole("link", { name: "Ver registro completo" })).toHaveAttribute(
     "href",
     expect.stringContaining("/b")
   );
   fireEvent.click(screen.getByRole("button", { name: "Foto anterior" }));
-  expect(screen.getByText("Foto 1 de 2")).toBeVisible();
+  expect(screen.getByText("1 / 2")).toBeVisible();
 });

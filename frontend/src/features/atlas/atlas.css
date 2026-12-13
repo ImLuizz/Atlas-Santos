@@ -166,6 +166,7 @@
   position: absolute;
   top: 0.5rem;
   right: 0.5rem;
+  z-index: 1;
   display: grid;
   place-items: center;
   width: 2.25rem;
@@ -200,40 +201,59 @@
   -webkit-line-clamp: 3;
   overflow: hidden;
 }
+.map-photo-media {
+  position: relative;
+}
 .map-photo-pager {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  margin-top: 0.6rem;
-  color: var(--muted);
-  font-size: 0.75rem;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 .map-photo-pager button {
+  position: absolute;
+  top: 50%;
   display: grid;
   place-items: center;
   width: 2.75rem;
   height: 2.75rem;
-  flex: 0 0 auto;
   padding: 0;
-  border: 1px solid var(--line);
+  transform: translateY(-50%);
+  border: 0;
   border-radius: 50%;
-  background: white;
-  color: var(--green);
+  background: #0e2d3ae8;
+  color: white;
+  pointer-events: auto;
 }
-.map-photo-pager button:hover:not(:disabled),
-.map-photo-pager button:focus-visible {
-  border-color: var(--green);
-  background: #eff5f1;
+.map-photo-pager button:first-child {
+  left: 0.4rem;
+}
+.map-photo-pager button:last-child {
+  right: 0.4rem;
+}
+.map-photo-pager button:hover:not(:disabled) {
+  background: #245d53;
 }
 .map-photo-pager button:focus-visible {
-  outline: 2px solid var(--green);
-  outline-offset: 2px;
+  outline: 2px solid white;
+  outline-offset: -4px;
 }
 .map-photo-pager button:disabled {
-  opacity: 0.4;
-  cursor: default;
+  visibility: hidden;
+  pointer-events: none;
+}
+.map-photo-pager span {
+  position: absolute;
+  bottom: 0.4rem;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: #0e2d3ae8;
+  color: white;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 .map-photo-summary a {
   display: inline-block;
@@ -272,11 +292,25 @@
     border-radius: 10px;
     box-shadow: 0 5px 20px #0d293630;
   }
-  .map-photo-thumbnail {
+  .map-photo-preview:not(.has-photo-pager) .map-photo-media {
     position: absolute;
     inset: 0 auto 0 0;
     width: var(--photo-preview-thumb);
+  }
+  .map-photo-preview:not(.has-photo-pager) .map-photo-thumbnail {
     height: 100%;
+  }
+  .map-photo-preview.has-photo-pager {
+    padding-left: 0;
+  }
+  .map-photo-preview.has-photo-pager .map-photo-thumbnail {
+    height: clamp(110px, 18svh, 132px);
+  }
+  .map-photo-preview.has-photo-pager .map-photo-pager button {
+    top: 61%;
+  }
+  .map-photo-preview.has-photo-pager .map-photo-summary {
+    padding-right: 0.7rem;
   }
   .map-photo-summary {
     padding: 0.6rem 2.7rem 0.75rem 0.7rem;
