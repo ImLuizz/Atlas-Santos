@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import { ScatterplotLayer, PathLayer, TextLayer } from "@deck.gl/layers";
 import mapboxgl from "mapbox-gl";
@@ -7,6 +7,12 @@ import { config } from "../../lib/config";
 import { photoImage, photoPath, photoTitle, statusNames } from "./Screen";
 import { dayColors, hotelPosition } from "./trip";
 import { travelColor } from "./travel";
+import {
+  mapFramePoints,
+  mapPosition,
+  photoAreas,
+  screenRadiusMeters,
+} from "./photoAreas";
 
 const santosView = {
   center: [config.map.defaultLng, config.map.defaultLat],
@@ -53,19 +59,24 @@ export default function SantosMap({
   clickRef.current = onMapClick;
   const container = useRef(null);
   const mapRef = useRef(null);
-  const framed = useRef({ photos: false, trip: null });
+  const framed = useRef({ photos: false, trip: null, day: undefined });
   const closeButton = useRef(null);
   const [status, setStatus] = useState("loading");
   const [attempt, setAttempt] = useState(0);
   const [selectedId, selectPhoto] = useState(null);
-  const preview = onMapClick
+  const [zoom, setZoom] = useState(santosView.zoom);
+  const locatedPhotos = useMemo(
+    () => photos.filter((p) => mapPosition([p.longitude, p.latitude])),
+    [photos]
+  );
+  const areas = useMemo(
+    () => photoAreas(locatedPhotos, screenRadiusMeters(zoom, santosView.center[1])),
+    [locatedPhotos, zoom]
+  );
+  const selectedArea = onMapClick
     ? undefined
-    : photos.find(
-        (photo) =>
-          photo.id === selectedId &&
-          Number.isFinite(photo.latitude) &&
-          Number.isFinite(photo.longitude)
-      );
+    : areas.find((area) => area.photos.some((photo) => photo.id === selectedId));
+  const preview = selectedArea?.photos.find((photo) => photo.id === selectedId);
   const previewId = preview?.id;
   const longitude = preview?.longitude;
   const latitude = preview?.latitude;
@@ -126,6 +137,8 @@ export default function SantosMap({
           const overlay = new MapboxOverlay({ layers: [], pickingRadius: 6 });
           map.addControl(overlay);
           overlayRef.current = overlay;
+          map.on("zoomend", () => setZoom(map.getZoom()));
+          setZoom(map.getZoom());
           map.on("click", (e) => clickRef.current?.([e.lngLat.lng, e.lngLat.lat]));
           setStatus("ready");
         });
@@ -137,47 +150,63 @@ export default function SantosMap({
       cancelAnimationFrame(frame);
       overlayRef.current = null;
       mapRef.current = null;
-      framed.current = { photos: false, trip: null };
+      framed.current = { photos: false, trip: null, day: undefined };
       map?.remove();
     };
   }, [attempt]);
 
+  const hasPreview = Boolean(previewId);
   useEffect(() => {
-    const map = mapRef.current;
-    map?.resize();
-    if (!previewId) {
+    mapRef.current?.resize();
+    if (!hasPreview) {
       selectPhoto(null);
       return;
     }
     closeButton.current?.focus({ preventScroll: true });
+  }, [hasPreview]);
+
+  useEffect(() => {
+    const map = mapRef.current;
     const point = [longitude, latitude];
-    if (map && !map.getBounds()?.contains(point)) map.panTo(point);
+    if (previewId && map && !map.getBounds()?.contains(point)) map.panTo(point);
   }, [previewId, longitude, latitude]);
 
   useEffect(() => {
     if (status !== "ready" || !overlayRef.current) return;
-    const locatedPhotos = photos.filter(
-      (p) => Number.isFinite(p.latitude) && Number.isFinite(p.longitude)
-    );
     const tripChanged = framed.current.trip !== (travelSegment?.id ?? null);
-    if (tripChanged || (locatedPhotos.length && !framed.current.photos)) {
-      const bounds = new mapboxgl.LngLatBounds();
-      for (const p of locatedPhotos) bounds.extend([p.longitude, p.latitude]);
-      if (showHotel) bounds.extend(hotelPosition);
-      for (const point of travelSegment?.points || empty) bounds.extend(point);
-      mapRef.current.fitBounds(bounds, {
-        padding: 48,
-        maxZoom: santosView.zoom,
-        pitch: santosView.pitch,
-        bearing: santosView.bearing,
-        duration: 0,
-      });
+    if (
+      tripChanged ||
+      framed.current.day !== mapDay ||
+      (locatedPhotos.length && !framed.current.photos)
+    ) {
+      const frame = mapFramePoints(
+        locatedPhotos,
+        showHotel ? hotelPosition : null,
+        travelSegment?.points
+      );
+      if (frame.length) {
+        const bounds = new mapboxgl.LngLatBounds();
+        for (const point of frame) bounds.extend(point);
+        mapRef.current.fitBounds(bounds, {
+          padding: 48,
+          maxZoom: santosView.zoom,
+          pitch: santosView.pitch,
+          bearing: santosView.bearing,
+          duration: 0,
+        });
+      }
       framed.current = {
         photos: Boolean(locatedPhotos.length),
         trip: travelSegment?.id ?? null,
+        day: mapDay,
       };
     }
     const segments = routeSegments || paths.map((points) => ({ points }));
+    const sequence = new Map(orderedPhotos.map((photo, i) => [photo.id, i + 1]));
+    const numberedAreas = areas.map((area) => ({
+      ...area,
+      order: area.photos.map((photo) => sequence.get(photo.id)).find(Boolean),
+    }));
     const travel = travelSegment ? [{ ...travelSegment, color: travelColor }] : empty;
     overlayRef.current.setProps({
       layers: [
@@ -185,7 +214,10 @@ export default function SantosMap({
           id: "percursos",
           data: segments.filter(({ points }) => points.length > 1),
           getPath: ({ points }) => points,
-          getColor: ({ day }) => dayColors[day - 1] || routeColor,
+          getColor: ({ day, approximate }) => [
+            ...(dayColors[day - 1] || routeColor),
+            approximate ? 112 : 255,
+          ],
           widthUnits: "pixels",
           getWidth: 4,
         }),
@@ -199,7 +231,11 @@ export default function SantosMap({
         }),
         new TextLayer({
           id: "sentido-do-percurso",
-          data: routeArrows(orderedPhotos.length ? [...segments, ...travel] : travel),
+          data: routeArrows(
+            orderedPhotos.length
+              ? [...segments.filter((s) => !s.approximate), ...travel]
+              : travel
+          ),
           getPosition: (arrow) => arrow.position,
           getText: () => "→",
           characterSet: ["→"],
@@ -211,11 +247,12 @@ export default function SantosMap({
         }),
         new ScatterplotLayer({
           id: "fotografias",
-          data: locatedPhotos,
-          getPosition: (p) => [p.longitude, p.latitude],
+          data: numberedAreas,
+          getPosition: (area) => area.position,
           radiusUnits: "pixels",
-          getRadius: 7,
-          getFillColor: (p) => (p.id === previewId ? [17, 111, 103] : [192, 98, 43]),
+          getRadius: (area) => (area.photos.length > 1 ? 13 : 7),
+          getFillColor: (area) =>
+            area.photos.some((p) => p.id === previewId) ? [17, 111, 103] : [192, 98, 43],
           updateTriggers: { getFillColor: previewId },
           stroked: true,
           lineWidthUnits: "pixels",
@@ -223,14 +260,19 @@ export default function SantosMap({
           getLineColor: [255, 255, 255],
           pickable: !onMapClick,
           onClick: ({ object }) => {
-            if (object) selectPhoto(object.id);
+            if (object)
+              selectPhoto(
+                object.photos.some((p) => p.id === selectedId)
+                  ? selectedId
+                  : object.photos[0].id
+              );
           },
         }),
         new TextLayer({
           id: "ordem-das-fotos",
-          data: orderedPhotos,
-          getPosition: (p) => [p.longitude, p.latitude],
-          getText: (_, { index }) => String(index + 1),
+          data: numberedAreas.filter((area) => area.order && area.photos.length === 1),
+          getPosition: (area) => area.position,
+          getText: (area) => String(area.order),
           getColor: [18, 53, 65],
           getSize: 13,
           getPixelOffset: [0, -16],
@@ -238,6 +280,15 @@ export default function SantosMap({
           background: true,
           getBackgroundColor: [255, 255, 255, 230],
           backgroundPadding: [3, 1],
+        }),
+        new TextLayer({
+          id: "total-de-fotos-por-area",
+          data: numberedAreas.filter((area) => area.photos.length > 1),
+          getPosition: (area) => area.position,
+          getText: (area) => String(area.photos.length),
+          getSize: 12,
+          getColor: [255, 255, 255],
+          fontWeight: 700,
         }),
         new ScatterplotLayer({
           id: "hotel-atlantico",
@@ -259,15 +310,18 @@ export default function SantosMap({
       ],
     });
   }, [
-    photos,
+    areas,
+    locatedPhotos,
     paths,
     routeSegments,
     travelSegment,
+    mapDay,
     orderedPhotos,
     showHotel,
     status,
     onMapClick,
     previewId,
+    selectedId,
   ]);
 
   return (
@@ -305,6 +359,8 @@ export default function SantosMap({
       {preview && (
         <MapPhotoPreview
           photo={preview}
+          area={selectedArea}
+          onSelect={selectPhoto}
           mapDay={mapDay}
           teamName={teamName}
           closeButton={closeButton}
@@ -315,7 +371,16 @@ export default function SantosMap({
   );
 }
 
-function MapPhotoPreview({ photo, mapDay, teamName, closeButton, onClose }) {
+function MapPhotoPreview({
+  photo,
+  area,
+  onSelect,
+  mapDay,
+  teamName,
+  closeButton,
+  onClose,
+}) {
+  const index = area.photos.findIndex((item) => item.id === photo.id);
   const title = photoTitle(photo);
   const description = photo.ai_description || photo.reflection;
   const date = photo.captured_at
@@ -343,6 +408,27 @@ function MapPhotoPreview({ photo, mapDay, teamName, closeButton, onClose }) {
           <span className={"photo-status " + photo.status}>
             {statusNames[photo.status]}
           </span>
+        )}
+        {area.photos.length > 1 && (
+          <div className="route-actions" aria-label="Fotografias nesta área">
+            <button
+              type="button"
+              disabled={index === 0}
+              onClick={() => onSelect(area.photos[index - 1].id)}
+            >
+              Anterior
+            </button>
+            <span aria-live="polite">
+              {index + 1} de {area.photos.length}
+            </span>
+            <button
+              type="button"
+              disabled={index === area.photos.length - 1}
+              onClick={() => onSelect(area.photos[index + 1].id)}
+            >
+              Próxima
+            </button>
+          </div>
         )}
         <h2>{title}</h2>
         {description && <p className="map-photo-description">{description}</p>}

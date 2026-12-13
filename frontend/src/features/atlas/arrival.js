@@ -1,3 +1,4 @@
+import { consecutiveStops } from "./photoAreas";
 import { geoPhotos } from "./geometry";
 import { hotelPosition, tripTime } from "./trip";
 
@@ -33,7 +34,9 @@ export function arrivalPlan(photos, road) {
   }
   return {
     prefix: road.slice(0, start + 1),
-    drive: [road[start], ...arrival, hotelPosition],
-    walk: afterHotel.length ? [hotelPosition, ...afterHotel, hotelPosition] : [],
+    drive: [road[start], ...consecutiveStops(arrival), hotelPosition],
+    walk: afterHotel.length
+      ? [hotelPosition, ...consecutiveStops(afterHotel), hotelPosition]
+      : [],
   };
 }

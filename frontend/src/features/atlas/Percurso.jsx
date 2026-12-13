@@ -10,6 +10,7 @@ import {
 } from "./Screen";
 import { apiFetch } from "../../lib/api-client";
 import { drivingSuggestion, walkingSuggestion } from "./walking";
+import { approximateSegments, groundDistance } from "./photoAreas";
 import { arrivalDay, arrivalPlan } from "./arrival";
 const SantosMap = React.lazy(() => import("./SantosMap"));
 
@@ -76,8 +77,14 @@ export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
   );
   const arrival = useArrivalPaths(plan);
   const segments = plan
-    ? (arrival?.paths || []).map((points) => ({ day: arrivalDay, points }))
-    : dayRoutePaths(photos, routes.data);
+    ? arrival?.paths?.length
+      ? arrival.paths.map((points) => ({ day: arrivalDay, points }))
+      : approximateSegments(plan.walk).map((points) => ({
+          day: arrivalDay,
+          points,
+          approximate: true,
+        }))
+    : dayRoutePaths(photos, routes.data, { approximate: true });
   const days = [...new Set(segments.map((segment) => segment.day))].sort();
   const timeline = day ? geoPhotos(photos) : [];
   return (
@@ -109,14 +116,19 @@ export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
             </span>
           ))}
       </div>
+      {segments.some((segment) => segment.approximate) && (
+        <p className="field-note">
+          Linhas claras: ligação aproximada entre locais, não um trajeto pelas ruas.
+        </p>
+      )}
       {leg?.order === "first" && <TravelLegNote leg={leg} />}
       {plan && !arrival && (
         <p role="status">Ajustando o trajeto pelas fotos da chegada…</p>
       )}
       {arrival?.incomplete && (
         <p role="status">
-          Não foi possível ajustar todos os trechos pelas ruas. As fotos continuam no
-          mapa.
+          Não foi possível ajustar todos os trechos pelas ruas. O mapa mostra as ligações
+          aproximadas disponíveis.
         </p>
       )}
       {timeline.length > 0 && (
@@ -138,7 +150,7 @@ export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
       )}
       {!plan && routes.data?.some((r) => r.routing_status === "unavailable") && (
         <p role="status">
-          O percurso pelas ruas está indisponível. As fotos continuam no mapa.
+          O percurso pelas ruas está indisponível. O mapa mostra as ligações aproximadas.
         </p>
       )}
       {routes.error && (
@@ -206,13 +218,32 @@ export default function Percurso({ team, onSessionExpired }) {
     </>
   );
 }
-function sections(stops) {
+function sections(stops, { compact = false } = {}) {
   const paths = [[]];
   for (const stop of stops) {
-    paths.at(-1).push(stop.position);
+    paths.at(-1).push(stop);
     if (stop.split) paths.push([]);
   }
-  return paths.filter((path) => path.length > 1);
+  return paths
+    .filter((path) => path.length > 1)
+    .map((path) => {
+      if (!compact) return path.map((stop) => stop.position);
+      const positions = [];
+      let previous;
+      for (const [i, stop] of path.entries()) {
+        if (
+          !previous ||
+          i === path.length - 1 ||
+          stop.manual ||
+          previous.manual ||
+          groundDistance(previous.position, stop.position) > 45
+        ) {
+          positions.push(stop.position);
+          previous = stop;
+        }
+      }
+      return positions;
+    });
 }
 const hotelStops = [
   {
@@ -299,6 +330,10 @@ function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }
           meters: saved.estimated_distance_meters,
         }
       : null);
+  const mappedDraft =
+    suggestion || edited || saved?.approved
+      ? (suggestion?.paths || sections(stops)).map((points) => ({ points }))
+      : dayRoutePaths(photos, [], { approximate: true });
   const active = useRef(null);
   const [review, setReview] = useState(false);
   const approval = useAction(onSessionExpired);
@@ -319,7 +354,10 @@ function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }
     setLoading(true);
     setMessage("");
     try {
-      const result = await walkingSuggestion(sections(stops), controller.signal);
+      const result = await walkingSuggestion(
+        sections(stops, { compact: true }),
+        controller.signal
+      );
       if (!controller.signal.aborted) {
         setEdited(true);
         setSuggestion(result);
@@ -442,7 +480,7 @@ function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }
         photos={photos}
         showHotel
         teamName={team.name}
-        paths={suggestion?.paths || (edited || saved?.approved ? sections(stops) : [])}
+        routeSegments={mappedDraft}
         travelSegment={leg}
         onMapClick={
           adding
@@ -472,7 +510,7 @@ function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }
             " km estimados."
           : edited || saved?.approved
             ? "O traçado liga as paradas em sequência."
-            : "O percurso é estimado pelas ruas a partir das fotos com localização autorizada."}{" "}
+            : "A linha clara indica uma ligação aproximada; ela não representa o caminho pelas ruas."}{" "}
         {edited
           ? "Aprove suas alterações para publicá-las no atlas."
           : saved?.approved
