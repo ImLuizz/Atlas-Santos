@@ -398,23 +398,29 @@ function MapPhotoPreview({
           </span>
         )}
         {area.photos.length > 1 && (
-          <div className="route-actions" aria-label="Fotografias nesta área">
+          <div
+            className="map-photo-pager"
+            role="group"
+            aria-label="Fotografias neste pin"
+          >
             <button
               type="button"
+              aria-label="Foto anterior"
               disabled={index === 0}
               onClick={() => onSelect(area.photos[index - 1].id)}
             >
-              Anterior
+              <PhotoChevron direction="left" />
             </button>
             <span aria-live="polite">
-              {index + 1} de {area.photos.length}
+              Foto {index + 1} de {area.photos.length}
             </span>
             <button
               type="button"
+              aria-label="Próxima foto"
               disabled={index === area.photos.length - 1}
               onClick={() => onSelect(area.photos[index + 1].id)}
             >
-              Próxima
+              <PhotoChevron direction="right" />
             </button>
           </div>
         )}
@@ -426,5 +432,19 @@ function MapPhotoPreview({
         </a>
       </div>
     </aside>
+  );
+}
+
+function PhotoChevron({ direction }) {
+  return (
+    <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
+      <path
+        d={direction === "left" ? "M12 5l-5 5 5 5" : "M8 5l5 5-5 5"}
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
