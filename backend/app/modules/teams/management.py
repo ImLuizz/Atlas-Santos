@@ -1,8 +1,16 @@
+from app.core.config import settings
 from app.core.security import hash_password
 from app.db.audit import AuditLog
 from app.db.session import get_db
 from app.modules.auth.dependencies import active_accounts, require_roles
-from app.modules.auth.models import ParticipantKind, User, UserRole
+from app.modules.auth.models import (
+    MAX_PHOTO_QUOTA,
+    STUDENT_PHOTO_QUOTA,
+    ParticipantKind,
+    User,
+    UserRole,
+    photo_quota_ceiling,
+)
 from app.modules.photos.models import Photo, PhotoStatus
 from app.modules.teams.models import Team
 from fastapi import APIRouter, Depends, HTTPException
@@ -30,7 +38,17 @@ class UserCreate(BaseModel):
     role: UserRole
     participant_kind: ParticipantKind
     team_id: str | None = None
-    photo_quota: int = Field(default=20, ge=1, le=100)
+    photo_quota: int | None = Field(default=None, ge=1, le=MAX_PHOTO_QUOTA)
+
+
+def validate_quota(quota: int, kind: ParticipantKind) -> int:
+    ceiling = photo_quota_ceiling(kind)
+    if quota > ceiling:
+        raise HTTPException(
+            status_code=422,
+            detail=f"A cota de estudantes pode ser de até {ceiling} fotografias.",
+        )
+    return quota
 
 
 @router.post("/users", response_model=dict)
@@ -48,6 +66,15 @@ async def create_user(
         raise HTTPException(
             status_code=409, detail="Já existe uma conta com este e-mail."
         )
+    default_quota = (
+        STUDENT_PHOTO_QUOTA
+        if payload.participant_kind == ParticipantKind.ESTUDANTE
+        else settings.DEFAULT_PHOTO_QUOTA
+    )
+    quota = validate_quota(
+        payload.photo_quota if payload.photo_quota is not None else default_quota,
+        payload.participant_kind,
+    )
     import secrets
 
     temporary_password = secrets.token_urlsafe(12)
@@ -57,7 +84,7 @@ async def create_user(
         role=payload.role,
         participant_kind=payload.participant_kind,
         team_id=payload.team_id,
-        photo_quota=payload.photo_quota,
+        photo_quota=quota,
         password_hash=hash_password(temporary_password),
     )
     db.add(user)
@@ -188,7 +215,8 @@ async def users(
             "role": u.role,
             "participant_kind": u.participant_kind,
             "team_id": u.team_id,
-            "photo_quota": u.photo_quota,
+            "photo_quota": u.effective_photo_quota,
+            "max_photo_quota": photo_quota_ceiling(u.participant_kind),
             "used": count,
         }
         for u, count in rows
@@ -196,7 +224,7 @@ async def users(
 
 
 class QuotaChange(BaseModel):
-    photo_quota: int = Field(ge=1, le=100)
+    photo_quota: int = Field(ge=1, le=MAX_PHOTO_QUOTA)
 
 
 @router.patch("/users/{user_id}/quota")
@@ -209,7 +237,7 @@ async def update_quota(
     user = await db.scalar(active_accounts().where(User.id == user_id))
     if user is None:
         raise HTTPException(status_code=404, detail="Participante não encontrado.")
-    user.photo_quota = payload.photo_quota
+    user.photo_quota = validate_quota(payload.photo_quota, user.participant_kind)
     db.add(
         AuditLog(
             actor_id=admin.id,

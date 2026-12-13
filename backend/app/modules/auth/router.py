@@ -37,7 +37,7 @@ async def account_response(user: User, db: AsyncSession) -> UserResponse:
         role=user.role,
         participant_kind=user.participant_kind,
         team=TeamResponse.model_validate(team, from_attributes=True) if team else None,
-        photo_quota=user.photo_quota,
+        photo_quota=user.effective_photo_quota,
     )
 
 

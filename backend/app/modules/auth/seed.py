@@ -6,7 +6,7 @@ import os
 from app.core.config import settings
 from app.core.security import hash_password
 from app.db.session import async_session_factory
-from app.modules.auth.models import ParticipantKind, User, UserRole
+from app.modules.auth.models import STUDENT_PHOTO_QUOTA, ParticipantKind, User, UserRole
 from app.modules.teams.models import Team
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -77,7 +77,11 @@ async def seed_accounts(db: AsyncSession) -> None:
                     role=role,
                     participant_kind=kind,
                     password_hash=hash_password(password),
-                    photo_quota=settings.DEFAULT_PHOTO_QUOTA,
+                    photo_quota=(
+                        STUDENT_PHOTO_QUOTA
+                        if kind == ParticipantKind.ESTUDANTE
+                        else settings.DEFAULT_PHOTO_QUOTA
+                    ),
                 )
             )
             await db.flush()

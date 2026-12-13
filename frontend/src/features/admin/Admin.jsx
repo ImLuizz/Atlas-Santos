@@ -116,7 +116,7 @@ export default function Admin({ onSessionExpired }) {
                         aria-label={"Cota de " + u.name}
                         type="number"
                         min={1}
-                        max={100}
+                        max={u.max_photo_quota ?? 100}
                         required
                         defaultValue={u.photo_quota}
                       />

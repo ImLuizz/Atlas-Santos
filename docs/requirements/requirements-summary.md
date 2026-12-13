@@ -12,7 +12,7 @@ O objetivo principal da plataforma é entregar um acervo digital estruturado por
 
 O sistema define três perfis de usuários principais, cada um com responsabilidades, permissões e fluxos de trabalho distintos dentro da plataforma:
 
-- Participante (Estudante e Servidor): Usuário responsável por acessar o sistema por meio de convite controlado, consultar sua cota de envio (padrão de 20 fotografias por atlas), enviar arquivos de imagem diretamente para o armazenamento seguro, corrigir metadados de data e localização, preencher temas e reflexões pedagógicas opcionais no módulo Olhares sobre Santos, e acompanhar o status editorial de seus registros no painel pessoal.
+- Participante (Estudante e Servidor): Usuário responsável por acessar o sistema por meio de convite controlado, consultar sua cota de envio (10 fotografias por estudante, com cota configurável para servidores), enviar arquivos de imagem diretamente para o armazenamento seguro, corrigir metadados de data e localização, preencher temas e reflexões pedagógicas opcionais no módulo Olhares sobre Santos, e acompanhar o status editorial de seus registros no painel pessoal.
 
 - Capitão do Atlas: Usuário encarregado da curadoria e da gestão de sua respectiva equipe. Tem a responsabilidade de acessar a fila de submissões do seu atlas, revisar, aprovar, solicitar ajustes ou rejeitar (com justificativa) fotografias, legendas e reflexões, além de selecionar as descrições sugeridas pela inteligência artificial.
 
@@ -53,7 +53,7 @@ Os requisitos para o desenvolvimento e implementação do Atlas Santos estão cl
 
 | ID | Descrição | Autor(es) | Base |
 | --- | --- | --- | --- |
-| RF010 | O sistema deve permitir que participantes e capitães enviem fotografias da viagem por meio de um formulário, sendo permitido o envio de uma fotografia por preenchimento e respeitando o limite de 20 fotografias por participante. O formulário também deve disponibilizar campos para o registro de uma reflexão e a seleção de um tema, quando disponível. | Participantes e Capitão | Envio de Fotografias |
+| RF010 | O sistema deve permitir que participantes e capitães enviem fotografias da viagem por meio de um formulário, sendo permitido o envio de uma fotografia por preenchimento e respeitando o limite de 10 fotografias por estudante e a cota configurada para servidores. O formulário também deve disponibilizar campos para o registro de uma reflexão e a seleção de um tema, quando disponível. | Participantes e Capitão | Envio de Fotografias |
 | RF011 | O sistema deve identificar e extrair os metadados EXIF disponíveis nas fotografias, como data, horário e localização, utilizando essas informações para preencher automaticamente os campos correspondentes do formulário de envio. | Participantes e Capitão | Aproveitamento de Metadados |
 | RF012 | O sistema deve permitir que o participante informe ou corrija manualmente os dados da fotografia, como localização, data e horário, caso estejam ausentes ou incorretos. | Participantes e Capitão | Complementação dos Dados |
 | RF013 | O sistema deve disponibilizar uma galeria de fotografias aprovadas, organizadas por equipe e dia da viagem. Na visualização inicial, deve destacar a equipe à qual o usuário pertence, oferecendo acesso rápido às suas fotografias. A galeria deve permitir filtrar as fotografias por equipe, incluindo a opção de visualizar todas as equipes, e por dia da viagem, permitindo combinar os dois filtros. | Participantes e Capitão | Galeria de Fotografias |
@@ -118,7 +118,7 @@ Os requisitos para o desenvolvimento e implementação do Atlas Santos estão cl
 | ID | Descrição | Categoria |
 | --- | --- | --- |
 | RNF001 | O sistema deverá suportar o acesso dos 95 participantes previstos, mantendo o funcionamento adequado de suas funcionalidades durante os períodos de utilização simultânea. | Desempenho |
-| RNF002 | O sistema deverá suportar o armazenamento e a consulta de aproximadamente 1.900 fotografias, considerando o limite previsto de 20 fotografias por participante, sem comprometer o funcionamento das funcionalidades de visualização, filtros e navegação. | Desempenho |
+| RNF002 | O sistema deverá suportar o armazenamento e a consulta de aproximadamente 1.900 fotografias, como capacidade de referência do sistema, sem comprometer o funcionamento das funcionalidades de visualização, filtros e navegação. | Desempenho |
 | RNF003 | O processamento de fotografias, geração de descrições por inteligência artificial, reconstrução de percursos e exportação de arquivos não deverá bloquear as operações comuns de consulta e navegação do sistema. | Desempenho |
 
 ##### 1.4.2.2 Segurança

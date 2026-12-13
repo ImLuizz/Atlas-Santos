@@ -28,6 +28,14 @@ class ParticipantKind(enum.StrEnum):
     SERVIDOR = "servidor"
 
 
+STUDENT_PHOTO_QUOTA = 10
+MAX_PHOTO_QUOTA = 100
+
+
+def photo_quota_ceiling(kind: ParticipantKind) -> int:
+    return STUDENT_PHOTO_QUOTA if kind == ParticipantKind.ESTUDANTE else MAX_PHOTO_QUOTA
+
+
 class User(Base):
     __tablename__ = "users"
     __table_args__ = (
@@ -59,6 +67,11 @@ class User(Base):
     )
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     photo_quota: Mapped[int] = mapped_column(Integer, default=20, nullable=False)
+
+    @property
+    def effective_photo_quota(self) -> int:
+        return min(self.photo_quota, photo_quota_ceiling(self.participant_kind))
+
     active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False

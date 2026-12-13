@@ -210,3 +210,40 @@ async def test_retrying_a_batch_upload_returns_the_same_photo(
     mine = await async_client.get("/api/v1/photos/mine")
     assert registered == [mine.json()[0]["id"]] * 2
     assert len(mine.json()) == 1
+
+
+async def test_student_upload_limit_is_individual_and_preserves_existing_photos(
+    async_client, db_session, monkeypatch
+):
+    from app.modules.auth.models import User
+    from sqlalchemy import select
+
+    await seed_accounts(db_session)
+    monkeypatch.setattr(settings, "COOKIE_SECURE", False)
+    async_client.headers["X-Atlas-Request"] = "1"
+    student = await db_session.scalar(
+        select(User).where(User.email == "ana@atlas.test")
+    )
+    student.photo_quota = 20  # A stale stored value must not bypass the student cap.
+    await db_session.commit()
+    login = "/api/v1/auth/login"
+    photos = "/api/v1/photos"
+    await async_client.post(
+        login, json={"email": student.email, "password": "Santos2026!"}
+    )
+    image = BytesIO()
+    Image.new("RGB", (8, 8)).save(image, "JPEG")
+
+    async def upload():
+        return await async_client.post(
+            photos, files={"file": ("orla.jpg", image.getvalue(), "image/jpeg")}
+        )
+
+    for _ in range(10):
+        assert (await upload()).status_code == 200
+    assert (await upload()).status_code == 409
+    assert len((await async_client.get(f"{photos}/mine")).json()) == 10
+    await async_client.post(
+        login, json={"email": "marina@atlas.test", "password": "Santos2026!"}
+    )
+    assert (await upload()).status_code == 200

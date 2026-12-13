@@ -101,7 +101,7 @@ O banco exige equipe para participantes e capitães. Um índice único parcial s
 
 ### Acervo, reflexão e curadoria · RF009–RF022
 
-A cota padrão de 20 fotos fica na configuração da aplicação e é registrada por pessoa em `users.photo_quota`. Com a cota padrão, o acervo previsto é de aproximadamente **1.900 fotos** (RNF001–RNF002). O envio associa a foto à equipe do autor. As duas FKs garantem a existência do autor e da equipe; a API precisa conferir o vínculo entre eles e respeitar a cota inclusive em envios simultâneos.
+A cota é registrada por pessoa em `users.photo_quota`: estudantes têm limite de 10 fotos e servidores mantêm sua cota configurada (padrão de 20). A redução não remove registros existentes; bloqueia novos envios enquanto a pessoa estiver no limite ou acima dele. O envio associa a foto à equipe do autor. As duas FKs garantem a existência do autor e da equipe; a API precisa conferir o vínculo entre eles e respeitar a cota inclusive em envios simultâneos.
 
 No PostgreSQL, a curadoria usa os valores `PENDING`, `APPROVED`, `REJECTED` e `REMOVED`. O levantamento prevê entrada na fila da equipe, aprovação automática no envio pelo próprio capitão, justificativa para rejeição e nova revisão após edição. A consulta da fila usa equipe e estado. A reflexão opcional fica na própria foto e acompanha sua revisão. O tema aponta para a pergunta orientadora de `themes`.
 

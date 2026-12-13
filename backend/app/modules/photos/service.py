@@ -147,8 +147,11 @@ async def upload_photo(
             )
         )
     ).scalar_one()
-    if count >= user.photo_quota:
-        raise HTTPException(status_code=409, detail="Cota de fotografias atingida.")
+    if count >= user.effective_photo_quota:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Cota de {user.effective_photo_quota} fotografias atingida.",
+        )
     original_key = f"originals/{user.id}/{photo_id}.bin"
     derived_key = f"derived/{user.id}/{photo_id}.jpg"
     photo = Photo(

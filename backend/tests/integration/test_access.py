@@ -46,7 +46,7 @@ async def test_identity_session_and_logout(
         team,
     )
     assert user["team"]["atlas_name"] == f"Atlas da equipe {team}"
-    assert user["photo_quota"] == 20
+    assert user["photo_quota"] == (10 if kind == "estudante" else 20)
     token = client.cookies["atlas_session"]
     assert "httponly" in entered.headers["set-cookie"].lower()
     assert "samesite=lax" in entered.headers["set-cookie"].lower()
@@ -156,11 +156,44 @@ async def test_admin_directory_and_quota_require_admin(accounts, async_client):
     users = (await async_client.get(path)).json()
     ana = next(user for user in users if user["email"] == "ana@atlas.test")
     quota = f"{path}/{ana['id']}/quota"
+    assert (ana["photo_quota"], ana["max_photo_quota"]) == (10, 10)
     assert (
-        await async_client.patch(quota, headers=HEADERS, json={"photo_quota": 12})
+        await async_client.patch(quota, headers=HEADERS, json={"photo_quota": 11})
+    ).status_code == 422
+    assert (
+        await async_client.patch(quota, headers=HEADERS, json={"photo_quota": 9})
+    ).status_code == 200
+    caio = next(user for user in users if user["email"] == "caio@atlas.test")
+    assert (
+        await async_client.patch(
+            f"{path}/{caio['id']}/quota", headers=HEADERS, json={"photo_quota": 25}
+        )
     ).status_code == 200
     await login(async_client, "ana@atlas.test")
-    assert (await async_client.get(f"{AUTH}/me")).json()["photo_quota"] == 12
+    assert (await async_client.get(f"{AUTH}/me")).json()["photo_quota"] == 9
     assert (
         await async_client.patch(quota, headers=HEADERS, json={"photo_quota": 20})
     ).status_code == 403
+
+
+async def test_new_student_defaults_to_ten_and_cannot_exceed_it(
+    accounts, async_client, db_session
+):
+    await login(async_client, "admin@atlas.test")
+    team = await db_session.scalar(select(Team).where(Team.name == "Orla"))
+    path = "/api/v1/teams/users"
+    student = {
+        "email": "novo@example.org",
+        "name": "Novo estudante",
+        "role": "participante",
+        "participant_kind": "estudante",
+        "team_id": team.id,
+    }
+    blocked = await async_client.post(
+        path, headers=HEADERS, json={**student, "photo_quota": 11}
+    )
+    assert blocked.status_code == 422
+    created = await async_client.post(path, headers=HEADERS, json=student)
+    assert created.status_code == 200
+    user = await db_session.get(User, created.json()["id"])
+    assert user.photo_quota == 10
