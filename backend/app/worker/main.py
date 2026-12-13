@@ -7,6 +7,7 @@ import sys
 from app.core.config import settings
 from app.core.logging import setup_logging
 from app.db.session import async_session_factory
+from app.integrations.storage.backup import backup_loop
 from app.modules.routes.jobs import reconstruct
 from app.modules.routes.service import schedule_missing_days
 from app.worker.dispatcher import dispatcher
@@ -30,6 +31,9 @@ async def run_worker(poll_interval: float = 2.0, single_pass: bool = False) -> N
 
     dispatcher.register_handler("pedestrian-route", reconstruct)
     needs_backfill = bool(settings.MAPBOX_ACCESS_TOKEN)
+    backup = None
+    if settings.PHOTO_BACKUP_ENABLED and not single_pass:
+        backup = asyncio.create_task(backup_loop())
     while running:
         try:
             if needs_backfill:
@@ -50,6 +54,9 @@ async def run_worker(poll_interval: float = 2.0, single_pass: bool = False) -> N
                 raise SystemExit(1) from None
             await asyncio.sleep(poll_interval)
 
+    if backup:
+        backup.cancel()
+        await asyncio.gather(backup, return_exceptions=True)
     logger.info("Atlas Santos Worker stopped gracefully.")
 
 

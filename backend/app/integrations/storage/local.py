@@ -23,5 +23,8 @@ class DiskPhotoStorage:
         except FileNotFoundError:
             return None
 
+    async def check_object_exists(self, key: str) -> bool:
+        return await asyncio.to_thread(self.path(key).is_file)
+
     async def delete_object(self, key: str):
         await asyncio.to_thread(self.path(key).unlink, missing_ok=True)

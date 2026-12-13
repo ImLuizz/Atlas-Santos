@@ -48,6 +48,13 @@ class Settings(BaseSettings):
     STORAGE_SECRET_ACCESS_KEY: SecretStr | None = None
     STORAGE_REGION: str | None = None
 
+    PHOTO_BACKUP_ENABLED: bool = False
+    BACKUP_BUCKET_NAME: str | None = None
+    BACKUP_ENDPOINT_URL: str | None = None
+    BACKUP_ACCESS_KEY_ID: SecretStr | None = None
+    BACKUP_SECRET_ACCESS_KEY: SecretStr | None = None
+    BACKUP_REGION: str | None = None
+
     # Operational Parameters (Configurable proposals)
     DEFAULT_PHOTO_QUOTA: int = Field(default=20)
     MAX_UPLOAD_SIZE_MB: int = Field(default=15, gt=0)
