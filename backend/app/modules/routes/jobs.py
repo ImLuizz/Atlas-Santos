@@ -4,6 +4,7 @@ from app.modules.routes.models import Route
 from app.modules.routes.service import (
     HOTEL_POSITION,
     RETURN_TRIP_DAY,
+    consecutive_stops,
     eligible_photos,
     route_distance,
     sources,
@@ -84,7 +85,7 @@ async def reconstruct(job):
     else:
         lng, lat = HOTEL_POSITION
         hotel = (lat, lng)
-        points = [hotel, *((lat, lng) for _, lng, lat, _ in expected)]
+        points = [hotel, *(point[::-1] for point in consecutive_stops(expected))]
         if return_to_hotel:
             points.append(hotel)
         result = await MapboxWalking().calculate_pedestrian_path(points)

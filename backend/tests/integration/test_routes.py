@@ -289,3 +289,53 @@ async def test_worker_recalculates_and_discards_obsolete_responses(
     assert (await client.post("/api/v1/routes/rebuild", params=last_day_params)).json()[
         "rebuilt"
     ] == 0
+
+
+def test_consecutive_nearby_photographs_share_one_waypoint_without_losing_returns():
+    from app.modules.routes.service import consecutive_stops
+
+    a = (-46.33, -23.95)
+    nearby = (-46.33003, -23.95003)
+    b = (-46.35, -23.96)
+    rows = [(str(i), *point, None) for i, point in enumerate([a] * 55 + [nearby, b, a])]
+    assert consecutive_stops(rows) == [a, b, a]
+
+
+async def test_rebuild_preserves_stale_manual_route(db_session):
+    from uuid import uuid4
+
+    from app.modules.auth.models import User
+    from app.modules.photos.models import Photo, PhotoStatus
+    from app.modules.routes.models import Route
+    from app.modules.routes.service import schedule_missing_days
+    from sqlalchemy import select
+
+    await seed_accounts(db_session)
+    user = await db_session.scalar(
+        select(User).where(User.email == "marina@atlas.test")
+    )
+    photo = Photo(
+        id=str(uuid4()),
+        team_id=user.team_id,
+        owner_id=user.id,
+        original_key="original.jpg",
+        derived_key="derived.jpg",
+        status=PhotoStatus.APPROVED,
+        travel_day=1,
+        location_authorized=True,
+        longitude=-46.33,
+        latitude=-23.95,
+    )
+    geometry = {"paths": [[list(HOTEL_POSITION), [-46.34, -23.95]]], "sources": []}
+    route = Route(
+        id=str(uuid4()),
+        team_id=user.team_id,
+        travel_day=1,
+        geometry=geometry,
+        provider_name="local-fallback",
+    )
+    db_session.add_all([photo, route])
+    await db_session.flush()
+    assert await schedule_missing_days(db_session, user.team_id, 1) == 0
+    assert await db_session.get(Route, route.id) is route
+    assert route.geometry == geometry

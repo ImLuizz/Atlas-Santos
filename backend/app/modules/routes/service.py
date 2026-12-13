@@ -31,12 +31,27 @@ class RouteResponse(BaseModel):
     hotel_loop: bool = False
 
 
+def meters_between(a, b):
+    return 111_195 * hypot(b[1] - a[1], (b[0] - a[0]) * cos(radians((a[1] + b[1]) / 2)))
+
+
 def route_distance(paths):
     return sum(
-        111_195 * hypot(b[1] - a[1], (b[0] - a[0]) * cos(radians((a[1] + b[1]) / 2)))
+        meters_between(a, b)
         for path in paths
         for a, b in zip(path, path[1:], strict=False)
     )
+
+
+def consecutive_stops(source_rows, radius=45):
+    # Preserve chronology and later returns; nearby consecutive photos share one
+    # waypoint, while the route revision still tracks every underlying photo.
+    result = []
+    for _, lng, lat, _ in source_rows:
+        point = (lng, lat)
+        if not result or meters_between(result[-1], point) > radius:
+            result.append(point)
+    return result
 
 
 async def eligible_photos(db, team_id, travel_day):
@@ -218,7 +233,17 @@ async def schedule_missing_days(db, team_id=None, travel_day=None):
             .limit(1)
         )
         previous = None
-        if route and route.geometry.get("sources") == sources(photos):
+        compatible = route and route.geometry.get("sources") == sources(photos)
+        if (
+            route
+            and not compatible
+            and route.geometry.get("paths")
+            and not route.geometry.get("automatic")
+        ):
+            # Preserve the captain's work after an out-of-band import. Do not
+            # publish stale geometry or replace it with an automatic approval.
+            continue
+        if compatible:
             if route.geometry.get("paths"):
                 loop = route.geometry.get("hotel_loop")
                 if (day != RETURN_TRIP_DAY and loop) or (
