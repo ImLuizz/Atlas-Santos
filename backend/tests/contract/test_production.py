@@ -51,7 +51,9 @@ async def login_admin(client, db_session, monkeypatch):
         )
         assert result.status_code == 200
 
-    details = ["/api/v1/health/" + s for s in ["queue", "usage", "media-backup"]]
+    details = [
+        "/api/v1/health/" + s for s in ["queue", "usage", "media-backup", "security"]
+    ]
     for url in details:
         assert (await client.get(url)).status_code == 401
     await login("ana")

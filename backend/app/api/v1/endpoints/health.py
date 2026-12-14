@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
+from app.core.alerts import recent_alerts
 from app.core.config import settings
 from app.db.session import check_db_connection, get_db
 from app.integrations.storage.backup import last_backup
@@ -81,10 +82,16 @@ async def check_backup(response: Response, db: AsyncSession = Depends(get_db)):
     return probe(response, last is not None and last.replace(tzinfo=UTC) >= threshold)
 
 
+@router.get("/health/security", dependencies=admin)
+async def security(response: Response, db: AsyncSession = Depends(get_db)):
+    alerts = await recent_alerts(db)
+    return {**probe(response, not alerts), "alerts": alerts}
+
+
 @router.get("/health/monitor")
 async def monitor(response: Response, db: AsyncSession = Depends(get_db)):
     # O monitor só precisa saber se alguém deve intervir.
-    for check in (check_routes, check_usage, check_backup):
+    for check in (check_routes, check_usage, check_backup, security):
         if (await check(response, db))["status"] == "degraded":
             return probe(response, False)
     return probe(response, True)

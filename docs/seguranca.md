@@ -51,3 +51,26 @@ notificações de falhas do GitHub Actions habilitadas para os responsáveis.
 4. Remova as duas variáveis temporárias após a troca e registre a data.
    Se a publicação falhar, corrija a Vercel antes do fim do prazo. Só
    restaure a chave antiga em ambos os serviços se ela continuar confiável.
+
+## Alertas de atividade suspeita
+
+Em produção e homologação, cada processo da API observa uma janela móvel
+de um minuto. O Atlas registra um alerta com 12 logins recusados (401),
+20 acessos negados (403) ou 10 respostas por excesso de solicitações (429).
+Uma sessão expirada em outra rota não conta como erro de login. A contagem
+é por processo, não por pessoa. Uma turma inteira pode atingir o limite.
+O alerta por si só não bloqueia contas.
+
+Há um intervalo de 15 minutos por categoria entre avisos. O registro
+`security_alert` guarda a categoria, o limite e o horário na auditoria.
+O log do Railway também recebe um aviso. O monitor do GitHub Actions
+consulta o estado geral a cada 15 minutos. Por uma hora o estado indica
+degradação sem revelar a causa ao público.
+
+Ao receber uma falha, consulte `/api/v1/health/security` em uma sessão de
+administração. O HTTP 503 com alertas inclui apenas categorias e horários.
+Confira também fila, consumo e backup. Compare o horário com as atividades
+da turma antes de intervir. Em caso de abuso, restrinja o acesso afetado
+e revise as credenciais. Confirme a normalização no monitor. A persistência
+permite consultar o alerta após reiniciar a API, mas não recupera contagens
+abaixo do limite ou requisições barradas antes do Railway.

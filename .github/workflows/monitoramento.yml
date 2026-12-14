@@ -18,6 +18,10 @@ jobs:
       - name: API e PostgreSQL pelo proxy
         if: always()
         run: curl -fsS --max-time 15 --retry 2 "$ATLAS/api/v1/health" | jq -e '.status == "healthy"'
-      - name: Conferir fila, consumo e cópia opcional pelo estado geral
+      - name: Conferir fila, consumo, cópia opcional e alertas de segurança
         if: always()
-        run: curl -fsS --max-time 15 --retry 1 "$ATLAS/api/v1/health/monitor" | jq -e '.status == "healthy"'
+        run: |
+          if ! curl -fsS --max-time 15 --retry 1 "$ATLAS/api/v1/health/monitor" | jq -e '.status == "healthy"'; then
+            echo "::error::Confira a API e os diagnósticos administrativos de segurança, fila, consumo e cópia do Atlas."
+            exit 1
+          fi

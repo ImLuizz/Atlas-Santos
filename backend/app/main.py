@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 from app.api.v1.endpoints import health as health_endpoint
 from app.api.v1.router import api_v1_router
+from app.core.alerts import SecurityAlerts
 from app.core.config import settings
 from app.core.gateway import Gateway
 from app.core.logging import setup_logging
@@ -54,10 +55,13 @@ def create_app() -> FastAPI:
     app.add_middleware(UploadLimits)
     app.add_middleware(RateLimit)
     app.add_middleware(Gateway)
+    alerts = SecurityAlerts()
 
     @app.middleware("http")
     async def private_responses(request: Request, call_next):
         response = await call_next(request)
+        if settings.ENVIRONMENT in {"production", "staging"}:
+            await alerts.observe(request.url.path, response.status_code)
         if request.url.path.startswith("/api/") or request.url.path == "/health":
             response.headers["Cache-Control"] = "private, no-store"
             response.headers["X-Content-Type-Options"] = "nosniff"
