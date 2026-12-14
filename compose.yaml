@@ -61,7 +61,7 @@ services:
         WORKDIR /app
         COPY package.json package-lock.json ./
         RUN npm ci --no-audit --no-fund
-        COPY index.html vite.config.js postcss.config.js tailwind.config.js ./
+        COPY index.html vite.config.js vercel.json postcss.config.js tailwind.config.js ./
     depends_on:
       api:
         condition: service_healthy
