@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { atlasLabels } from "../atlas/guide-content";
 import { apiFetch } from "../../lib/api-client";
 import "./photos.css";
 import Review from "./Review";
@@ -73,7 +74,7 @@ function UploadForm({ themes, onSubmit, onCancel, busy, error }) {
           onSubmit(data);
         }}
       >
-        <h2 id="upload-heading">Enviar fotografias</h2>
+        <h2 id="upload-heading">{atlasLabels.upload}</h2>
         {error && <p role="alert">{error}</p>}
         <fieldset disabled={busy}>
           <label>
@@ -260,13 +261,13 @@ export default function PhotoWorkspace({ view, account, onSessionExpired }) {
                 setError("");
               }}
             >
-              Enviar fotografias
+              {atlasLabels.upload}
             </button>
             <button
               disabled={photos.length >= account.photo_quota}
               onClick={() => setBatch("upload")}
             >
-              Enviar em lote
+              {atlasLabels.batch}
             </button>
             {photos.length > 0 && (
               <button onClick={() => setBatch("coordinates")}>Coordenadas em lote</button>

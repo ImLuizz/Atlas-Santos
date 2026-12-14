@@ -15,6 +15,8 @@ import "./navigation.css";
 import { atlasDay, atlasPaths, atlasView } from "./paths";
 import Conclusion from "../admin/Conclusion";
 import Dashboard from "./Dashboard";
+import AtlasGuide, { markGuideSeen, readGuideSeen } from "./AtlasGuide";
+import { atlasLabels } from "./guide-content";
 
 const icons = {
   map: (
@@ -77,6 +79,11 @@ function Icon({ name, size = 20 }) {
 
 export default function AtlasPage({ account, onLogout, leaving, onSessionExpired }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const guideEnabled = Boolean(account.team && account.role !== "administracao");
+  const [guideMode, setGuideMode] = useState(() =>
+    guideEnabled && !readGuideSeen(account.id) ? "intro" : null
+  );
+  const mainContent = useRef(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [day, setDay] = useState(() =>
     atlasDay(new URLSearchParams(window.location.search).get("dia"))
@@ -145,6 +152,23 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
     };
   }, [menuOpen, profileOpen]);
 
+  function navigate(next) {
+    if (window.location.pathname !== atlasPaths[next])
+      window.history.pushState(null, "", atlasPaths[next]);
+    setView(next);
+    setMenuOpen(false);
+    setProfileOpen(false);
+  }
+
+  function dismissGuide(openPanel = false) {
+    markGuideSeen(account.id);
+    setGuideMode(null);
+    if (openPanel) navigate("dashboard");
+    window.requestAnimationFrame(() => {
+      mainContent.current?.focus();
+    });
+  }
+
   function link(next, label, icon, active = view === next) {
     return (
       <a
@@ -154,11 +178,7 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
         onClick={(e) => {
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
           e.preventDefault();
-          if (window.location.pathname !== atlasPaths[next])
-            window.history.pushState(null, "", atlasPaths[next]);
-          setView(next);
-          setMenuOpen(false);
-          setProfileOpen(false);
+          navigate(next);
         }}
       >
         {icon && <Icon name={icon} />}
@@ -198,11 +218,11 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
           {account.team &&
             link(
               "map",
-              "Atlas da equipe",
+              atlasLabels.team,
               "map",
               explorer || ["teams", "groupDetail", "photoDetail"].includes(view)
             )}
-          {account.team && link("dashboard", "Meu painel", "image")}
+          {account.team && link("dashboard", atlasLabels.dashboard, "image")}
           {link("conclusion", "Conclusão da viagem", "book")}
           {captain && link("review", "Gestão do grupo", "users", management)}
           {admin && link("admin", "Administração", "users")}
@@ -239,23 +259,30 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
       {menuOpen && (
         <div className="nav-backdrop" onClick={closeDrawer} aria-hidden="true" />
       )}
-      <main className="atlas-main" inert={menuOpen ? "" : undefined}>
-        <div className="scope-bar">
-          {view === "conclusion" ? (
-            <>
-              <span>Atlas Santos</span>
-              <i>/</i>
-              <strong>Estudo do meio</strong>
-            </>
-          ) : (
-            <>
-              <span>Equipe</span>
-              <strong>{account.team?.name || "Coordenação"}</strong>
-              <i>/</i>
-              <span>Atlas</span>
-              <strong>{account.team?.atlas_name || "Atlas Santos"}</strong>
-            </>
-          )}
+      <main
+        className="atlas-main atlas-guide-content"
+        ref={mainContent}
+        tabIndex={-1}
+        inert={menuOpen ? "" : undefined}
+      >
+        <div className="atlas-guide-row">
+          <div className="scope-bar">
+            {view === "conclusion" ? (
+              <>
+                <span>Atlas Santos</span>
+                <i>/</i>
+                <strong>Estudo do meio</strong>
+              </>
+            ) : (
+              <>
+                <span>Equipe</span>
+                <strong>{account.team?.name || "Coordenação"}</strong>
+                <i>/</i>
+                <span>Atlas</span>
+                <strong>{account.team?.atlas_name || "Atlas Santos"}</strong>
+              </>
+            )}
+          </div>
         </div>
         {explorer && (
           <>
@@ -283,8 +310,8 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
             </div>
             <div className="atlas-toolbar">
               <nav className="tabs" aria-label="Visualizações do atlas">
-                {link("map", "Mapa")}
-                {link("gallery", "Galeria")}
+                {link("map", atlasLabels.map)}
+                {link("gallery", atlasLabels.gallery)}
                 {link("teams", "Equipes")}
               </nav>
               {view !== "teams" && <AtlasFilters day={day} onDayChange={setDay} />}
@@ -324,7 +351,7 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
             account={account}
             onSessionExpired={onSessionExpired}
             conclusionLink={link("conclusion", "Ler a conclusão da viagem")}
-            photosLink={link("mine", "Gerenciar fotografias")}
+            photosLink={link("mine", atlasLabels.managePhotos)}
             reviewLink={captain && link("review", "Abrir fila")}
           />
         )}
@@ -356,6 +383,12 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
           />
         )}
       </main>
+      {guideEnabled && guideMode && (
+        <AtlasGuide
+          onDismiss={() => dismissGuide()}
+          onOpenPanel={() => dismissGuide(true)}
+        />
+      )}
     </div>
   );
 }

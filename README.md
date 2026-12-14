@@ -101,3 +101,7 @@ Ao final da coleta, as reflexões aprovadas servem de base para uma **síntese c
     </td>
   </tr>
 </table>
+
+### Tutorial do primeiro acesso
+
+O guia abre no primeiro acesso autenticado de um integrante de equipe neste navegador. Ao alterar a navegação, o envio/localização ou a curadoria, revise os passos do tutorial em `frontend/src/features/atlas/guide-content.js` no mesmo PR. Use os rótulos compartilhados quando mudar o nome de um controle e incremente `GUIDE_VERSION` quando a mudança justificar apresentar o guia novamente. Execute `npm run test:run` em `frontend` e confira o guia no celular antes de publicar. O guia descreve somente o fluxo já disponível.

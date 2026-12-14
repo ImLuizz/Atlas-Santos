@@ -1,0 +1,251 @@
+.atlas-guide {
+  width: min(500px, calc(100% - 28px));
+  max-height: calc(100% - 28px);
+  max-height: calc(100dvh - 28px);
+  padding: 0;
+  margin: auto;
+  overflow: auto;
+  border: 1px solid #c7dadd;
+  border-radius: 21px;
+  background: #fff;
+  color: #173740;
+  box-shadow: 0 23px 80px #102d3b35;
+}
+.atlas-guide::backdrop {
+  background: #102b3980;
+}
+.guide-body {
+  padding: clamp(16px, 4.7vw, 27px);
+}
+.guide-header,
+.guide-actions,
+.guide-finish {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.guide-header,
+.guide-actions {
+  justify-content: space-between;
+}
+.guide-kicker {
+  font-weight: 800;
+  color: #155e58;
+  font-size: 13px;
+  letter-spacing: 0.015em;
+}
+.guide-count {
+  display: block;
+  margin-top: 3px;
+  color: #4f6770;
+  font-size: 13px;
+}
+.atlas-guide button,
+.atlas-help {
+  border: 1px solid transparent;
+  background: transparent;
+  color: #205458;
+  border-radius: 9px;
+  min-height: 44px;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.atlas-guide button:hover,
+.atlas-help:hover {
+  background: #e9f5f3;
+}
+.atlas-guide button:focus-visible,
+.atlas-help:focus-visible {
+  outline: 2px solid #0f6f63;
+  outline-offset: 3px;
+}
+.atlas-guide .guide-primary {
+  background: #14645a;
+  color: white;
+  padding-inline: 16px;
+}
+.atlas-guide .guide-primary:hover {
+  background: #0f4f47;
+}
+.guide-close {
+  min-width: 44px;
+  display: grid;
+  place-items: center;
+}
+.atlas-guide h2 {
+  font-size: clamp(21px, 4.8vw, 29px);
+  font-weight: 800;
+  line-height: 1.16;
+  margin: 18px 0 9px;
+  letter-spacing: -0.022em;
+}
+.atlas-guide h2:focus {
+  outline: none;
+}
+.atlas-guide p {
+  margin: 0;
+  color: #3e5660;
+  font-size: 15px;
+  line-height: 1.48;
+}
+.atlas-guide .guide-note {
+  margin-top: 9px;
+  padding: 8px 10px;
+  border-left: 3px solid #7bb7ab;
+  background: #edf7f3;
+  border-radius: 0 6px 6px 0;
+  font-size: 13px;
+}
+.guide-art {
+  margin-top: 13px;
+  position: relative;
+  overflow: hidden;
+  min-height: 113px;
+  border-radius: 12px;
+  background: #e9f2ee;
+}
+.guide-map svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+.guide-filter {
+  position: absolute;
+  z-index: 1;
+  left: 8px;
+  top: 8px;
+  background: #fff;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 800;
+}
+.guide-filter b {
+  margin-left: 6px;
+}
+.guide-pin {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  background: #155564;
+  color: #fff;
+  border: 1px solid white;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  font-size: 11px;
+}
+.guide-pin b {
+  transform: rotate(45deg);
+}
+.guide-pin-one {
+  left: 15%;
+  top: 49%;
+}
+.guide-pin-two {
+  left: 43%;
+  top: 30%;
+}
+.guide-pin-three {
+  left: 72%;
+  top: 16%;
+}
+.guide-gallery {
+  padding: 9px 12px;
+}
+.guide-faux-tabs,
+.guide-faux-photos {
+  display: flex;
+  gap: 7px;
+}
+.guide-faux-tabs span {
+  background: #fff;
+  color: #285d62;
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-size: 11px;
+  font-weight: 800;
+}
+.guide-faux-tabs span:first-child {
+  background: #145951;
+  color: #fff;
+}
+.guide-faux-photos {
+  margin-top: 7px;
+}
+.guide-faux-photos div {
+  flex: 1;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #b2d9de;
+  height: 61px;
+}
+.guide-faux-photos svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.guide-crumbs {
+  display: grid;
+  align-content: center;
+  padding: 7px 12px;
+  gap: 4px;
+}
+.guide-crumbs span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 750;
+}
+.guide-crumbs b {
+  width: 21px;
+  height: 21px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #145951;
+  color: white;
+  font-size: 11px;
+}
+.guide-actions {
+  margin-top: 15px;
+  flex-wrap: wrap;
+}
+.guide-finish {
+  margin-left: auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.atlas-guide-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.atlas-help {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.atlas-guide-content:focus {
+  outline: none;
+}
+@media (max-height: 580px) {
+  .guide-art {
+    min-height: 86px;
+  }
+  .atlas-guide h2 {
+    margin-top: 12px;
+  }
+  .guide-faux-photos div {
+    height: 42px;
+  }
+}
