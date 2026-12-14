@@ -12,9 +12,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 KEY = "unit-test-only-" * 3
 
 
-def headers(path, session="", method="GET", offset=0):
+def headers(path, session="", method="GET", offset=0, client="a" * 32):
     stamp = str(int(time.time()) + offset)
-    client = "a" * 32
     return {
         "x-atlas-request": "1",
         "x-atlas-time": stamp,
@@ -87,3 +86,38 @@ async def test_login_and_one_use_large_upload(async_client, db_session, monkeypa
     assert (await send(expired)).status_code == 403
     assert (await send(ticket)).status_code == 200
     assert (await send(ticket)).status_code == 403
+
+
+async def test_login_rate_limit_before_password_check(async_client, monkeypatch):
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(settings, "ATLAS_GATEWAY_KEY", SecretStr(KEY))
+    monkeypatch.setattr(settings, "LOGIN_ACCOUNT_PER_MINUTE", 1)
+    monkeypatch.setattr(settings, "LOGINS_PER_MINUTE", 3)
+    path = "/api/v1/auth/login"
+
+    async def attempt(email, client="b" * 32):
+        return await async_client.post(
+            path,
+            headers=headers(path, method="POST", client=client),
+            json={"email": email, "password": "local-password"},
+        )
+
+    assert (await attempt("student@example.org")).status_code == 401
+    response = await attempt("Student@example.org")
+    assert response.status_code == 429 and int(response.headers["Retry-After"]) > 0
+    assert (await attempt("another@example.org")).status_code == 401
+    assert (await attempt("third@example.org")).status_code == 429
+    assert (await attempt("student@example.org", "c" * 32)).status_code == 401
+
+
+async def test_request_limit_expires(async_client, monkeypatch):
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(settings, "ATLAS_GATEWAY_KEY", SecretStr(KEY))
+    monkeypatch.setattr(settings, "REQUESTS_PER_MINUTE", 1)
+    path = "/api/v1/auth/me"
+    signed = headers(path, client="d" * 32)
+    assert (await async_client.get(path, headers=signed)).status_code == 401
+    assert (await async_client.get(path, headers=signed)).status_code == 429
+    after = time.monotonic() + 61
+    monkeypatch.setattr("app.core.rate_limit.monotonic", lambda: after)
+    assert (await async_client.get(path, headers=signed)).status_code == 401

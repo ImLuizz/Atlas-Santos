@@ -83,7 +83,30 @@ async def test_production_rejects_existing_fictitious_sessions(
     accounts, async_client, db_session, monkeypatch
 ):
     assert (await login(async_client, "ana@atlas.test")).status_code == 200
+    from app.core.gateway import signature
+    from pydantic import SecretStr
+
+    key = "test-client-only-" * 3
+    monkeypatch.setattr(settings, "ATLAS_GATEWAY_KEY", SecretStr(key))
     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+
+    async def sign(request):
+        stamp = str(int(datetime.now(UTC).timestamp()))
+        client = "e" * 32
+        session = async_client.cookies.get("atlas_session", "")
+        request.headers["x-atlas-time"] = stamp
+        request.headers["x-atlas-client"] = client
+        request.headers["x-atlas-signature"] = signature(
+            key.encode(),
+            "proxy",
+            stamp,
+            request.method,
+            request.url.path,
+            client,
+            session,
+        )
+
+    async_client.event_hooks["request"].append(sign)
     assert (await async_client.get(f"{AUTH}/me")).status_code == 401
     assert (await login(async_client, "ana@atlas.test")).status_code == 401
     user = await db_session.scalar(select(User).where(User.email == "ana@atlas.test"))

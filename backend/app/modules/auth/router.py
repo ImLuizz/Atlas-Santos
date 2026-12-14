@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 
 from app.core.config import settings
+from app.core.rate_limit import limit_login
 from app.core.security import (
     generate_secure_token,
     hash_password,
@@ -13,7 +14,7 @@ from app.modules.auth.dependencies import active_accounts, get_current_user
 from app.modules.auth.models import Session, User
 from app.modules.auth.schemas import LoginRequest, TeamResponse, UserResponse
 from app.modules.teams.models import Team
-from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Response
+from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Request, Response
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
@@ -44,11 +45,13 @@ async def account_response(user: User, db: AsyncSession) -> UserResponse:
 @router.post("/login", dependencies=[Depends(require_app_request)])
 async def login(
     payload: LoginRequest,
+    request: Request,
     response: Response,
     db: AsyncSession = Depends(get_db),
     atlas_session: str | None = Cookie(default=None),
 ) -> UserResponse:
     email = payload.email.strip().lower()
+    limit_login(request, email)
     user = await db.scalar(active_accounts().where(User.email == email))
     valid = await run_in_threadpool(
         verify_password, payload.password, user.password_hash if user else DUMMY_HASH

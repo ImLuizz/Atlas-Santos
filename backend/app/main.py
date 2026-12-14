@@ -7,6 +7,7 @@ from app.api.v1.router import api_v1_router
 from app.core.config import settings
 from app.core.gateway import Gateway
 from app.core.logging import setup_logging
+from app.core.rate_limit import RateLimit
 from app.modules.photos.limits import UploadLimits
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import request_validation_exception_handler
@@ -51,6 +52,7 @@ def create_app() -> FastAPI:
         return JSONResponse(status_code=422, content={"detail": "Dados inválidos."})
 
     app.add_middleware(UploadLimits)
+    app.add_middleware(RateLimit)
     app.add_middleware(Gateway)
 
     @app.middleware("http")

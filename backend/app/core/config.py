@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     # Security
     ATLAS_GATEWAY_KEY: SecretStr | None = None
     ATLAS_ENFORCE_GATEWAY: bool = True
+    REQUESTS_PER_MINUTE: int = Field(default=1800, ge=1)
+    LOGINS_PER_MINUTE: int = Field(default=120, ge=1)
+    LOGIN_ACCOUNT_PER_MINUTE: int = Field(default=8, ge=1)
     SECRET_KEY: SecretStr | None = None
     ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=1440, gt=0)
     COOKIE_SECURE: bool = Field(default=True)
