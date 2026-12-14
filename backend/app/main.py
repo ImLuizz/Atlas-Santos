@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from app.api.v1.endpoints import health as health_endpoint
 from app.api.v1.router import api_v1_router
 from app.core.config import settings
+from app.core.gateway import Gateway
 from app.core.logging import setup_logging
 from app.modules.photos.limits import UploadLimits
 from fastapi import FastAPI, Request
@@ -50,6 +51,7 @@ def create_app() -> FastAPI:
         return JSONResponse(status_code=422, content={"detail": "Dados inválidos."})
 
     app.add_middleware(UploadLimits)
+    app.add_middleware(Gateway)
 
     @app.middleware("http")
     async def private_responses(request: Request, call_next):

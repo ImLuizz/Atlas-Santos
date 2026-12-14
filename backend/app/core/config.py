@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     PORT: int = Field(default=8000)
 
     # Security
+    ATLAS_GATEWAY_KEY: SecretStr | None = None
+    ATLAS_ENFORCE_GATEWAY: bool = True
     SECRET_KEY: SecretStr | None = None
     ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=1440, gt=0)
     COOKIE_SECURE: bool = Field(default=True)

@@ -11,6 +11,18 @@ export async function apiFetch(endpoint, options = {}) {
       : {}),
   };
 
+  if (
+    endpoint === "/api/v1/photos" &&
+    options.method === "POST" &&
+    options.body instanceof FormData
+  ) {
+    const { ticket } = await apiFetch("/api/v1/photos/upload-ticket", {
+      method: "POST",
+      signal: options.signal,
+    });
+    if (ticket) defaultHeaders["X-Atlas-Upload"] = ticket;
+  }
+
   const response = await fetch(endpoint, {
     ...options,
     headers: {

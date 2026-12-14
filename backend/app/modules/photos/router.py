@@ -1,6 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
+from app.core.gateway import upload_ticket
 from app.db.session import get_db
 from app.integrations.storage.provider import photo_storage
 from app.modules.auth.dependencies import get_current_user, require_roles
@@ -9,7 +10,16 @@ from app.modules.photos import curation, service
 from app.modules.photos.models import Photo, PhotoStatus
 from app.modules.photos.schemas import PhotoEdit, PhotoResponse
 from app.modules.photos.visibility import can_view_image, gallery_query, photo_response
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+)
 from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -47,6 +57,14 @@ async def my_photos(
         .order_by(Photo.created_at.desc(), Photo.id)
     )
     return [photo_response(photo) for photo in photos]
+
+
+@router.post("/upload-ticket")
+async def authorize_upload(
+    request: Request,
+    _user: User = Depends(require_roles(UserRole.PARTICIPANTE, UserRole.CAPITAO)),
+):
+    return {"ticket": upload_ticket(request.cookies["atlas_session"])}
 
 
 @router.post("", response_model=PhotoResponse)
