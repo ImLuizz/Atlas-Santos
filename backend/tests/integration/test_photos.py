@@ -13,6 +13,37 @@ from PIL.TiffImagePlugin import IFDRational
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 
+async def test_photo_text_on_upload_and_edit(async_client, db_session, monkeypatch):
+    await seed_accounts(db_session)
+    monkeypatch.setattr(settings, "COOKIE_SECURE", False)
+    async_client.headers["X-Atlas-Request"] = "1"
+    login = await async_client.post(
+        "/api/v1/auth/login",
+        json={"email": "ana@atlas.test", "password": "Santos2026!"},
+    )
+    assert login.status_code == 200
+    image = BytesIO()
+    Image.new("RGB", (8, 8)).save(image, format="JPEG")
+    files = {"file": ("orla.jpg", image.getvalue(), "image/jpeg")}
+    path = "/api/v1/photos"
+    rejected = await async_client.post(
+        path, files=files, data={"caption": "orla\x00mar"}
+    )
+    assert rejected.status_code == 422
+    assert (await async_client.get(path + "/mine")).json() == []
+    caption = "Mar & céu <3 🌅"
+    accepted = await async_client.post(
+        path, files=files, data={"caption": caption, "reflection": "a\r\nb"}
+    )
+    assert accepted.status_code == 200
+    assert accepted.json()["caption"] == caption
+    assert accepted.json()["reflection"] == "a\nb"
+    detail = path + "/" + accepted.json()["id"]
+    rejected = await async_client.patch(detail, json={"reflection": "a\x1bb"})
+    assert rejected.status_code == 422
+    assert (await async_client.get(detail)).json()["reflection"] == "a\nb"
+
+
 async def test_submission_curation_and_removal(
     async_client: AsyncClient, db_session, monkeypatch
 ):

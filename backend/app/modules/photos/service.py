@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import re
 from datetime import UTC, datetime
 from io import BytesIO
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
@@ -27,6 +28,17 @@ MAX_IMAGE_SIZE = settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
 MAX_PREVIEW_EDGE = 2560
 logger = logging.getLogger(__name__)
+
+
+def photo_text(value: str | None) -> str | None:
+    """Preserva o texto original e as quebras de linha, sem interpretar HTML."""
+    if value is None:
+        return None
+    if re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]", value):
+        raise HTTPException(
+            status_code=422, detail="Remova os caracteres de controle do texto."
+        )
+    return value.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def read_photo(content: bytes) -> tuple[Image.Exif, bytes]:
@@ -95,6 +107,8 @@ async def upload_photo(
 ):
     if not user.team_id:
         raise HTTPException(status_code=422, detail="Usuário sem equipe vinculada.")
+    caption = photo_text(caption)
+    reflection = photo_text(reflection)
     content = await file.read(MAX_IMAGE_SIZE + 1)
     if len(content) > MAX_IMAGE_SIZE:
         raise HTTPException(
@@ -210,6 +224,9 @@ async def edit_photo(photo_id: str, payload: PhotoEdit, db: AsyncSession, user: 
             status_code=403, detail="Você só pode editar seus próprios registros."
         )
     changes = payload.model_dump(exclude_unset=True)
+    for field in ("caption", "reflection", "ai_description"):
+        if field in changes:
+            changes[field] = photo_text(changes[field])
     if "captured_at" in changes:
         if changes["captured_at"] is not None:
             changes["captured_at"] = as_capture_utc(changes["captured_at"])

@@ -6,6 +6,24 @@ import {
   readCoordinateCsv,
 } from "../features/photos/photoBatch";
 
+it("rejeita controles inválidos e limita o volume de células do CSV", () => {
+  const header = "arquivo;latitude;longitude;legenda\n";
+  expect(() => readCoordinateCsv(header + "a.jpg;;;Mar\0Porto")).toThrow("controle");
+  expect(() => readCoordinateCsv(header + ";".repeat(32))).toThrow("colunas demais");
+  expect(() => readCoordinateCsv(header + "a.jpg;;;\n".repeat(5001))).toThrow("5000");
+});
+
+it.each(["\u200b=1+1", "＋1", "－2", "＠teste", "\t=1+2"])(
+  "grava %s como texto na planilha sem mudar a legenda original",
+  (caption) => {
+    const photo = { id: "01", caption };
+    const csv = coordinateTemplate([photo]);
+    expect(csv).toContain("atlas-01;\"'");
+    expect(readCoordinateCsv(csv, true).has("01")).toBe(true);
+    expect(photo.caption).toBe(caption);
+  }
+);
+
 it("vincula nomes do CSV, dias e coordenadas em ambos os formatos", () => {
   const csv =
     "\uFEFFarquivo;dia;latitude;longitude\r\n" +

@@ -13,9 +13,10 @@ function save(blob, name) {
 }
 async function imageData(photo) {
   const result = await fetch(photoImage(photo), { credentials: "same-origin" });
-  if (!result.ok || !result.headers.get("Content-Type")?.startsWith("image/"))
+  if (!result.ok || result.headers.get("Content-Type")?.split(";")[0] !== "image/jpeg")
     throw new Error("Imagem indisponível");
-  return dataUrl(await result.blob());
+  const blob = await result.blob();
+  return dataUrl(blob.slice(0, blob.size, "image/jpeg"));
 }
 function dataUrl(blob) {
   return new Promise((resolve, reject) => {
@@ -148,7 +149,9 @@ export async function exportAtlas(format, photos, heading, include, routes = [])
     }
     file = new Blob(
       [
-        '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>' +
+        '<!doctype html><html lang="pt-BR"><meta charset="utf-8">' +
+          '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'">' +
+          '<meta name="viewport" content="width=device-width"><title>' +
           safeHeading +
           "</title><style>body{max-width:52rem;margin:auto;padding:2rem;color:#173b4b;font:17px/1.5 system-ui}img{max-width:100%;max-height:70vh}article{border-top:1px solid #ccc;padding-block:1rem}blockquote{white-space:pre-wrap}</style><h1>" +
           safeHeading +

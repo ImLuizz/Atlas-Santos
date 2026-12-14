@@ -22,6 +22,9 @@ const latitudeDirections = new Set(["norte", "n", "sul", "s"]);
 const longitudeDirections = new Set(["leste", "l", "e", "oeste", "o", "w"]);
 
 function readRows(text) {
+  if (/\p{Cc}/u.test(text.replace(/[\t\n\r]/g, ""))) {
+    throw new Error("Remova os caracteres de controle do CSV.");
+  }
   const rows = [];
   let row = [],
     cell = "",
@@ -41,11 +44,15 @@ function readRows(text) {
         closed = true;
       }
     } else if (character === ";" || character === "\n") {
+      if (row.length >= 32) throw new Error("O CSV tem colunas demais. Use o modelo.");
       row.push(cell.trim());
       cell = "";
       closed = false;
       if (character === "\n") {
-        if (row.some(Boolean)) rows.push(row);
+        if (row.some(Boolean)) {
+          if (rows.length >= 5001) throw new Error("Use até 5000 registros por CSV.");
+          rows.push(row);
+        }
         row = [];
       }
     } else if (closed) {
@@ -210,9 +217,12 @@ export function planCoordinateUpdates(photos, rows, authorized) {
 export function coordinateTemplate(photos) {
   const rows = photos.map((photo) => {
     const label = photoTitle(photo)
-      .replace(/[\r\n]+/g, " ")
+      .replace(/\p{Cc}+/gu, " ")
       .trim();
-    const text = (/^[=+\-@\t]/.test(label) ? "'" + label : label).replaceAll('"', '""');
+    // Verifica também símbolos de largura cheia e espaços invisíveis, sem
+    // modificar a grafia da legenda original salva no Atlas.
+    const formula = /^[\s\p{Cf}]*[=+\-@]/u.test(label.normalize("NFKC"));
+    const text = (formula ? "'" + label : label).replaceAll('"', '""');
     return "atlas-" + photo.id + ';"' + text + '";;';
   });
   return ["\uFEFFid_foto;legenda;latitude;longitude", ...rows, ""].join("\r\n");
