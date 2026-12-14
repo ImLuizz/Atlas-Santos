@@ -1,0 +1,14 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "atlas-gateway"
+description = "Chave privada do proxy do Atlas"
+regex = '''(?i)atlas_gateway_(?:previous_)?key["']?\s*[:=]\s*["']?([a-z0-9_+./=-]{32,})'''
+secretGroup = 1
+
+[[rules]]
+id = "atlas-gemini"
+description = "Chave privada da integração Gemini"
+regex = '''\b(AQ\.[A-Za-z0-9_-]{35,})'''
+secretGroup = 1
