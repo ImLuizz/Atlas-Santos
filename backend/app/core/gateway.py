@@ -103,6 +103,19 @@ class Gateway:
         if path == "/health" or path in {"/docs", "/redoc", "/openapi.json"}:
             return await self.app(scope, receive, send)
         req = Request(scope)
+        # O upload grande passa direto pela reescrita da Vercel. Valide a
+        # origem antes de consumir o bilhete ou receber o corpo multipart.
+        if req.method not in {"GET", "HEAD", "OPTIONS"}:
+            origin = req.headers.get("origin")
+            site = req.headers.get("sec-fetch-site")
+            if (
+                req.headers.get("x-atlas-request") != "1"
+                or (site is not None and site != "same-origin")
+                or (origin is not None and origin not in settings.CORS_ORIGINS)
+            ):
+                return await JSONResponse(
+                    {"detail": "Origem da solicitação inválida."}, status_code=403
+                )(scope, receive, send)
         key = key_bytes()
         proxy = trusted_proxy(req, key)
         upload = (

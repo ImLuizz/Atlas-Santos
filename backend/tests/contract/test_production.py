@@ -8,6 +8,25 @@ from app.worker.models import JobRecord, JobStatus
 from httpx import ASGITransport, AsyncClient
 
 
+async def test_security_headers_and_cors(async_client):
+    for path in ("/health", "/api/v1/auth/me", "/api/v1/unknown"):
+        response = await async_client.get(path)
+        assert "no-store" in response.headers["cache-control"]
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.headers["x-frame-options"] == "DENY"
+        assert "default-src 'none'" in response.headers["content-security-policy"]
+
+    headers = {
+        "origin": settings.CORS_ORIGINS[0],
+        "access-control-request-method": "POST",
+        "access-control-request-headers": "x-atlas-request, x-atlas-upload",
+    }
+    path = "/api/v1/photos"
+    assert (await async_client.options(path, headers=headers)).status_code == 200
+    headers["access-control-request-headers"] = "x-atlas-signature"
+    assert (await async_client.options(path, headers=headers)).status_code == 400
+
+
 async def test_production_docs_off_even_with_debug(monkeypatch):
     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
     monkeypatch.setattr(settings, "DEBUG", True)

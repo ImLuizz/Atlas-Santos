@@ -71,10 +71,18 @@ async def test_login_and_one_use_large_upload(async_client, db_session, monkeypa
     Image.new("RGB", (10, 10)).save(image, format="JPEG")
     photo = image.getvalue().ljust(15 * 1024 * 1024, b"\x00")
 
-    async def send(proof):
+    monkeypatch.setattr(settings, "CORS_ORIGINS", ["https://atlas.test"])
+
+    async def send(proof, **extra):
         return await async_client.post(
             upload,
-            headers={"x-atlas-request": "1", "x-atlas-upload": proof},
+            headers={
+                "x-atlas-request": "1",
+                "x-atlas-upload": proof,
+                "origin": "https://atlas.test",
+                "sec-fetch-site": "same-origin",
+                **extra,
+            },
             files={"file": ("foto.jpg", photo, "image/jpeg")},
         )
 
@@ -84,6 +92,10 @@ async def test_login_and_one_use_large_upload(async_client, db_session, monkeypa
         m.setattr(gateway.time, "time", lambda: before)
         expired = gateway.upload_ticket(session)
     assert (await send(expired)).status_code == 403
+    # Uma origem rejeitada não pode gastar a autorização de um envio válido.
+    assert (await send(ticket, origin="https://atlas.test.other")).status_code == 403
+    assert (await send(ticket, **{"sec-fetch-site": "same-site"})).status_code == 403
+    assert (await send(ticket, **{"x-atlas-request": "0"})).status_code == 403
     assert (await send(ticket)).status_code == 200
     assert (await send(ticket)).status_code == 403
 

@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import { Writable } from "node:stream";
 import { afterEach, expect, it, vi } from "vitest";
 import handler from "../../api/railway";
+import deployment from "../../vercel.json";
 import { apiFetch } from "../lib/api-client";
 
 afterEach(() => {
@@ -56,7 +57,14 @@ it("assina no servidor e descarta cabeçalhos internos enviados pelo navegador",
   expect(res.status).toHaveBeenCalledWith(200);
 });
 
-it("recusa escrita de outra origem antes de enviar ao Railway", async () => {
+it.each([
+  { origin: "https://other.test" },
+  { origin: "null" },
+  { "sec-fetch-site": "same-site" },
+  { "sec-fetch-site": "cross-site", origin: "https://atlas.test" },
+  {},
+  { origin: "https://atlas.test", "x-atlas-request": undefined },
+])("recusa escrita sem origem confiável ou sem cabeçalho do Atlas %j", async (extra) => {
   vi.stubEnv("VERCEL_ENV", "production");
   vi.stubEnv("ATLAS_GATEWAY_KEY", "test".repeat(10));
   vi.stubGlobal("fetch", vi.fn());
@@ -67,14 +75,57 @@ it("recusa escrita de outra origem antes de enviar ao Railway", async () => {
       query: { route: "auth/login" },
       headers: {
         "x-atlas-request": "1",
-        origin: "https://other.test",
         host: "atlas.test",
+        ...extra,
       },
     },
     res
   );
   expect(res.status).toHaveBeenCalledWith(403);
   expect(fetch).not.toHaveBeenCalled();
+});
+
+it.each([{ origin: "https://atlas.test" }, { "sec-fetch-site": "same-origin" }])(
+  "mantém o login para navegadores com evidência de mesma origem %j",
+  async (extra) => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("ATLAS_GATEWAY_KEY", "test".repeat(10));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 204 }))
+    );
+    const res = { setHeader: vi.fn(), status: vi.fn(() => res), end: vi.fn() };
+    await handler(
+      {
+        method: "POST",
+        query: { route: "auth/login" },
+        headers: { host: "atlas.test", "x-atlas-request": "1", ...extra },
+      },
+      res
+    );
+    expect(res.status).toHaveBeenCalledWith(204);
+    expect(fetch).toHaveBeenCalledOnce();
+  }
+);
+
+it("restringe scripts e enquadramento sem impedir o mapa, fotos e fontes", () => {
+  const rule = deployment.headers.find(({ source }) => source === "/(.*)");
+  const headers = Object.fromEntries(rule.headers.map(({ key, value }) => [key, value]));
+  const policy = Object.fromEntries(
+    headers["Content-Security-Policy"].split(";").map((entry) => {
+      const [key, ...values] = entry.trim().split(/\s+/);
+      return [key, values];
+    })
+  );
+  expect(policy["default-src"]).toEqual(["'none'"]);
+  expect(policy["script-src"]).toEqual(["'self'", "'wasm-unsafe-eval'"]);
+  expect(policy["frame-ancestors"]).toEqual(["'none'"]);
+  expect(policy["worker-src"]).toContain("blob:");
+  expect(policy["img-src"]).toEqual(expect.arrayContaining(["'self'", "data:", "blob:"]));
+  expect(policy["connect-src"]).toContain("https://api.mapbox.com");
+  expect(policy["font-src"]).toContain("https://fonts.gstatic.com");
+  expect(headers["X-Content-Type-Options"]).toBe("nosniff");
+  expect(headers["X-Frame-Options"]).toBe("DENY");
 });
 
 it("solicita uma autorização diferente para cada foto do lote", async () => {

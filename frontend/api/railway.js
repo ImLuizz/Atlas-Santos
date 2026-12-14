@@ -23,11 +23,14 @@ export default async function handler(req, res) {
   }
   const write = ["POST", "PATCH", "PUT", "DELETE"].includes(req.method);
   if (!write && req.method !== "GET") return res.status(405).end();
+  const site = req.headers["sec-fetch-site"];
+  const source = req.headers.origin;
   if (
     write &&
     (req.headers["x-atlas-request"] !== "1" ||
-      (req.headers.origin && req.headers.origin !== "https://" + req.headers.host) ||
-      req.headers["sec-fetch-site"] === "cross-site")
+      (site !== undefined && site !== "same-origin") ||
+      (source !== undefined && source !== "https://" + req.headers.host) ||
+      (!source && !site))
   ) {
     return res.status(403).json({ detail: "Origem da solicitação inválida." });
   }

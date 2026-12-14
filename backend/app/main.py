@@ -58,8 +58,15 @@ def create_app() -> FastAPI:
     @app.middleware("http")
     async def private_responses(request: Request, call_next):
         response = await call_next(request)
-        if request.url.path.startswith("/api/v1/"):
+        if request.url.path.startswith("/api/") or request.url.path == "/health":
             response.headers["Cache-Control"] = "private, no-store"
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            response.headers["X-Frame-Options"] = "DENY"
+            response.headers["Referrer-Policy"] = "no-referrer"
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; "
+                "form-action 'none'"
+            )
         return response
 
     # CORS Middleware
@@ -68,8 +75,8 @@ def create_app() -> FastAPI:
             CORSMiddleware,
             allow_origins=settings.CORS_ORIGINS,
             allow_credentials=True,
-            allow_methods=["*"],
-            allow_headers=["*"],
+            allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
+            allow_headers=["Content-Type", "X-Atlas-Request", "X-Atlas-Upload"],
         )
 
     # Root health endpoint (for platforms/load balancers e.g. Railway)
