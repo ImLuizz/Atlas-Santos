@@ -1,0 +1,21 @@
+name: Revisão de chaves do Atlas
+on:
+  schedule:
+    - cron: "37 11 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  vencimentos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Conferir datas da última troca sem ler credenciais
+        env:
+          ATLAS_ROTATIONS: ${{ vars.ATLAS_ROTATIONS }}
+        run: python3 scripts/check_rotations.py

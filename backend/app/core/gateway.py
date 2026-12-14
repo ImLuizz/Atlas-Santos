@@ -24,6 +24,20 @@ def key_bytes():
     return key.encode() if len(key) >= 32 else None
 
 
+def verification_keys() -> tuple[bytes, ...]:
+    """Somente a chave atual emite bilhetes. A anterior tem prazo absoluto."""
+    current = key_bytes()
+    if current is None:
+        return ()
+    previous = settings.ATLAS_GATEWAY_PREVIOUS_KEY
+    deadline = settings.ATLAS_GATEWAY_PREVIOUS_UNTIL
+    if previous and deadline and time.time() < deadline.timestamp():
+        old = previous.get_secret_value().strip()
+        if len(old) >= 32:
+            return current, old.encode()
+    return (current,)
+
+
 def signature(key, *parts):
     return hmac.new(key, "\n".join(parts).encode(), hashlib.sha256).hexdigest()
 
@@ -63,17 +77,18 @@ def upload_ticket(session: str):
     return f"{stamp}.{nonce}.{proof}"
 
 
-async def claim_upload(request, key):
+async def claim_upload(request, keys):
     session = request.cookies.get("atlas_session")
     ticket = request.headers.get("x-atlas-upload", "")
     match = re.fullmatch(r"([0-9]{10})\.([a-f0-9]{32})\.([a-f0-9]{64})", ticket)
-    if not (key and session and match):
+    if not (keys and session and match):
         return False
     stamp, nonce, supplied = match.groups()
     if not 0 <= time.time() - int(stamp) <= TICKET_SECONDS:
         return False
-    if not hmac.compare_digest(
-        supplied, signature(key, "upload", stamp, nonce, session)
+    if not any(
+        hmac.compare_digest(supplied, signature(key, "upload", stamp, nonce, session))
+        for key in keys
     ):
         return False
     # A chave primária impede reutilização inclusive entre réplicas simultâneas.
@@ -116,8 +131,8 @@ class Gateway:
                 return await JSONResponse(
                     {"detail": "Origem da solicitação inválida."}, status_code=403
                 )(scope, receive, send)
-        key = key_bytes()
-        proxy = trusted_proxy(req, key)
+        keys = verification_keys()
+        proxy = any(trusted_proxy(req, key) for key in keys)
         upload = (
             path == UPLOAD_PATH
             and req.method == "POST"
@@ -126,7 +141,7 @@ class Gateway:
             .startswith("multipart/form-data")
         )
         if upload:
-            allowed = await claim_upload(req, key)
+            allowed = await claim_upload(req, keys)
         else:
             allowed = proxy
         if not allowed and (

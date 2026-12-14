@@ -1,6 +1,7 @@
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import AwareDatetime, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -23,6 +24,8 @@ class Settings(BaseSettings):
 
     # Security
     ATLAS_GATEWAY_KEY: SecretStr | None = None
+    ATLAS_GATEWAY_PREVIOUS_KEY: SecretStr | None = None
+    ATLAS_GATEWAY_PREVIOUS_UNTIL: AwareDatetime | None = None
     ATLAS_ENFORCE_GATEWAY: bool = True
     REQUESTS_PER_MINUTE: int = Field(default=1800, ge=1)
     LOGINS_PER_MINUTE: int = Field(default=120, ge=1)
@@ -81,6 +84,13 @@ class Settings(BaseSettings):
     @property
     def allows_test_accounts(self) -> bool:
         return self.ENVIRONMENT in {"development", "test", "staging"}
+
+    @field_validator("ATLAS_GATEWAY_PREVIOUS_UNTIL")
+    @classmethod
+    def limit_gateway_overlap(cls, value: datetime | None) -> datetime | None:
+        if value and value > datetime.now(UTC) + timedelta(hours=1):
+            raise ValueError("A transição entre chaves deve durar no máximo uma hora.")
+        return value
 
     @field_validator("DATABASE_URL")
     @classmethod

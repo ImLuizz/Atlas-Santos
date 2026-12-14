@@ -1,12 +1,14 @@
 import time
+from datetime import UTC, datetime, timedelta
 from io import BytesIO
 
+import pytest
 from app.core import gateway
-from app.core.config import settings
+from app.core.config import Settings, settings
 from app.integrations.storage.local import DiskPhotoStorage
 from app.modules.auth.seed import seed_accounts
 from PIL import Image
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 KEY = "unit-test-only-" * 3
@@ -96,8 +98,42 @@ async def test_login_and_one_use_large_upload(async_client, db_session, monkeypa
     assert (await send(ticket, origin="https://atlas.test.other")).status_code == 403
     assert (await send(ticket, **{"sec-fetch-site": "same-site"})).status_code == 403
     assert (await send(ticket, **{"x-atlas-request": "0"})).status_code == 403
+    monkeypatch.setattr(settings, "ATLAS_GATEWAY_KEY", SecretStr("new-only-" * 5))
+    monkeypatch.setattr(settings, "ATLAS_GATEWAY_PREVIOUS_KEY", SecretStr(KEY))
+    assert (await send(ticket)).status_code == 403
+    monkeypatch.setattr(
+        settings,
+        "ATLAS_GATEWAY_PREVIOUS_UNTIL",
+        datetime.now(UTC) + timedelta(minutes=5),
+    )
     assert (await send(ticket)).status_code == 200
     assert (await send(ticket)).status_code == 403
+
+
+async def test_gateway_rotation_has_a_deadline(async_client, monkeypatch):
+    new = "next-test-only-" * 3
+    now = datetime.now(UTC)
+    with pytest.raises(ValidationError):
+        Settings(ATLAS_GATEWAY_PREVIOUS_UNTIL=now + timedelta(hours=2))
+    with pytest.raises(ValidationError):
+        Settings(ATLAS_GATEWAY_PREVIOUS_UNTIL="2026-01-01T12:00:00")
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(settings, "ATLAS_GATEWAY_KEY", SecretStr(new))
+    monkeypatch.setattr(settings, "ATLAS_GATEWAY_PREVIOUS_KEY", SecretStr(KEY))
+    monkeypatch.setattr(
+        settings, "ATLAS_GATEWAY_PREVIOUS_UNTIL", now + timedelta(seconds=20)
+    )
+    path = "/api/v1/auth/me"
+    signed = headers(path)
+    assert (await async_client.get(path, headers=signed)).status_code == 401
+    stamp, nonce, proof = gateway.upload_ticket("session").split(".")
+    assert proof == gateway.signature(new.encode(), "upload", stamp, nonce, "session")
+    with monkeypatch.context() as clock:
+        clock.setattr(gateway.time, "time", lambda: now.timestamp() + 21)
+        assert (await async_client.get(path, headers=signed)).status_code == 403
+        assert gateway.verification_keys() == (new.encode(),)
+    monkeypatch.setattr(settings, "ATLAS_GATEWAY_KEY", None)
+    assert gateway.verification_keys() == ()
 
 
 async def test_login_rate_limit_before_password_check(async_client, monkeypatch):
