@@ -1,3 +1,4 @@
+import AtlasLoading from "../../components/AtlasLoading";
 import React, { useEffect, useMemo, useState, useRef } from "react";
 import {
   DaySelect,
@@ -12,7 +13,7 @@ import { apiFetch } from "../../lib/api-client";
 import { drivingSuggestion, walkingSuggestion } from "./walking";
 import { approximateSegments, groundDistance } from "./photoAreas";
 import { arrivalDay, arrivalPlan } from "./arrival";
-const SantosMap = React.lazy(() => import("./SantosMap"));
+const LazyMap = React.lazy(() => import("./SantosMap"));
 
 import { geoPhotos, dayRoutePaths, matchingRoute } from "./geometry";
 import { travelLeg, travelColor } from "./travel";
@@ -24,6 +25,19 @@ import {
   returnTripDay,
   tripTime,
 } from "./trip";
+function SantosMap(props) {
+  const placeholder = (
+    <div className="atlas-cartography">
+      <AtlasLoading variant="map">Carregando o mapa de Santos…</AtlasLoading>
+    </div>
+  );
+  return (
+    <React.Suspense fallback={placeholder}>
+      <LazyMap {...props} />
+    </React.Suspense>
+  );
+}
+
 function TravelLegNote({ leg }) {
   if (!leg) return null;
   return (
@@ -91,6 +105,7 @@ export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
     <>
       <SantosMap
         photos={photos}
+        waitingForPhotos={!resource.data && !resource.error}
         routeSegments={segments}
         travelSegment={arrival?.road ? { ...leg, points: arrival.road } : leg}
         orderedPhotos={chronology}
@@ -130,7 +145,9 @@ export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
       )}
       {leg?.order === "first" && <TravelLegNote leg={leg} />}
       {plan && !arrival && (
-        <p role="status">Ajustando o trajeto pelas fotos da chegada…</p>
+        <AtlasLoading variant="compact">
+          Ajustando o trajeto pelas fotos da chegada…
+        </AtlasLoading>
       )}
       {arrival?.incomplete && (
         <p role="status">
@@ -153,7 +170,7 @@ export function ExplorerMap({ photos, resource, team, day, onSessionExpired }) {
       )}
       {leg?.order === "last" && <TravelLegNote leg={leg} />}
       {!plan && routes.data?.some((r) => r.routing_status === "pending") && (
-        <p role="status">Calculando o percurso pelas ruas…</p>
+        <AtlasLoading variant="compact">Calculando o percurso pelas ruas…</AtlasLoading>
       )}
       {!plan && routes.data?.some((r) => r.routing_status === "unavailable") && (
         <p role="status">
@@ -458,7 +475,9 @@ function RouteDraft({ photos, team, day, saved, reloadRoutes, onSessionExpired }
         </section>
       )}
       {saved?.routing_status === "pending" && (
-        <p role="status">Calculando o percurso pedestre desta equipe…</p>
+        <AtlasLoading variant="compact">
+          Calculando o percurso pedestre desta equipe…
+        </AtlasLoading>
       )}
       {saved?.routing_status === "unavailable" && (
         <p role="status">

@@ -1,3 +1,4 @@
+import AtlasLoading from "../../components/AtlasLoading";
 import React, { useEffect, useRef, useState } from "react";
 import { atlasLabels } from "../atlas/guide-content";
 import { apiFetch } from "../../lib/api-client";
@@ -305,7 +306,7 @@ export default function PhotoWorkspace({ view, account, onSessionExpired }) {
           <button onClick={() => setRetry(retry + 1)}>Tentar novamente</button>
         </div>
       ) : !photos ? (
-        <p role="status">Carregando fotografias…</p>
+        <AtlasLoading>Carregando fotografias…</AtlasLoading>
       ) : upload ? (
         <UploadForm
           themes={themes}

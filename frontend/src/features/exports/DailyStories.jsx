@@ -1,3 +1,4 @@
+import AtlasLoading from "../../components/AtlasLoading";
 import React, { useEffect, useRef, useState } from "react";
 import { Loaded, queryTeam, useResource } from "../atlas/Screen";
 import { geoPhotos } from "../atlas/geometry";
@@ -123,7 +124,7 @@ function StoryPreview({ team, day, onSessionExpired }) {
     };
   }, [team, day, attempt, onSessionExpired]);
 
-  if (!result) return <p role="status">Preparando o mapa…</p>;
+  if (!result) return <AtlasLoading>Preparando o mapa…</AtlasLoading>;
   if (result.empty)
     return <p role="status">Não há mais pontos autorizados nesse período.</p>;
   if (result.error) {

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import AtlasLoading from "../../components/AtlasLoading";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import { IconLayer, ScatterplotLayer, PathLayer, TextLayer } from "@deck.gl/layers";
 import mapboxgl from "mapbox-gl";
@@ -71,6 +72,7 @@ function routeArrows(segments) {
 
 export default function SantosMap({
   photos = empty,
+  waitingForPhotos = false,
   paths = empty,
   routeSegments,
   travelSegment,
@@ -88,6 +90,7 @@ export default function SantosMap({
   const framed = useRef({ photos: false, trip: null, day: undefined });
   const closeButton = useRef(null);
   const [status, setStatus] = useState("loading");
+  const [revealed, setRevealed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [selectedId, selectPhoto] = useState(null);
   const [zoom, setZoom] = useState(santosView.zoom);
@@ -122,6 +125,7 @@ export default function SantosMap({
       setStatus("token");
       return;
     }
+    setRevealed(false);
     setStatus("loading");
     let map;
     // O StrictMode pode desmontar a primeira renderização antes do próximo quadro.
@@ -338,6 +342,22 @@ export default function SantosMap({
     selectedId,
   ]);
 
+  // O primeiro "load" antecede o enquadramento das fotos. Aguarde os blocos
+  // dessa nova vista, sem prender a navegação por uma camada lenta.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || status !== "ready" || revealed) return;
+    const reveal = () => setRevealed(true);
+    if (!waitingForPhotos) map.once("idle", reveal);
+    const timer = window.setTimeout(reveal, waitingForPhotos ? 3500 : 1500);
+    return () => {
+      map.off?.("idle", reveal);
+      window.clearTimeout(timer);
+    };
+  }, [status, revealed, waitingForPhotos]);
+
+  const loading = status === "loading" || (status === "ready" && !revealed);
+
   return (
     <div
       className={"atlas-map-layout" + (preview ? " has-photo-preview" : "")}
@@ -346,8 +366,11 @@ export default function SantosMap({
       }}
     >
       <section className="atlas-cartography" aria-label="Mapa interativo de Santos">
-        <div className="atlas-canvas" ref={container} />
-        {status === "ready" && (
+        <div className="atlas-canvas" ref={container} inert={loading ? "" : undefined} />
+        {loading && (
+          <AtlasLoading variant="map">Carregando o mapa de Santos…</AtlasLoading>
+        )}
+        {status === "ready" && revealed && (
           <button
             className="atlas-reset-view"
             type="button"
@@ -356,9 +379,8 @@ export default function SantosMap({
             Restaurar vista inicial
           </button>
         )}
-        {status !== "ready" && (
+        {(status === "token" || status === "error") && (
           <div className="atlas-map-message" role="status">
-            {status === "loading" && "Carregando o mapa de Santos…"}
             {status === "token" &&
               "Configure o token público do Mapbox para abrir o mapa."}
             {status === "error" && (

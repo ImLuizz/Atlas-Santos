@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import AtlasLoading from "../components/AtlasLoading";
 import LoginPage from "../features/auth/LoginPage";
 import LandingPage from "../features/landing/LandingPage";
 import { apiFetch } from "../lib/api-client";
@@ -81,7 +82,8 @@ function Access() {
     }
   }
 
-  if (status === "checking") return <p role="status">Consultando sua sessão…</p>;
+  if (status === "checking")
+    return <AtlasLoading variant="page">Consultando sua sessão…</AtlasLoading>;
   if (status === "unavailable")
     return (
       <main>
@@ -98,7 +100,7 @@ function Access() {
     );
   if (!account) return <LoginPage onLogin={enter} />;
   return (
-    <Suspense fallback={<p role="status">Abrindo o atlas…</p>}>
+    <Suspense fallback={<AtlasLoading variant="page">Abrindo o atlas…</AtlasLoading>}>
       {error && <p role="alert">{error}</p>}
       {account.team || account.role === "administracao" ? (
         <AtlasPage

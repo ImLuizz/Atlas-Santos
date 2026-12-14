@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import AtlasLoading from "../../components/AtlasLoading";
 import { apiFetch } from "../../lib/api-client";
 
 export function profileLabel(account) {
@@ -42,7 +43,7 @@ export function TeamMembers({ team, onSessionExpired }) {
           ))}
         </ul>
       ) : (
-        <p role="status">Carregando integrantes…</p>
+        <AtlasLoading variant="compact">Carregando integrantes…</AtlasLoading>
       )}
     </section>
   );

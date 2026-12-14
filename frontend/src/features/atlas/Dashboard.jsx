@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import AtlasLoading from "../../components/AtlasLoading";
 import { apiFetch } from "../../lib/api-client";
 import { profileLabel } from "./TeamMembers";
 
@@ -40,7 +41,7 @@ export default function Dashboard({
           <button onClick={() => setAttempt(attempt + 1)}>Tentar novamente</button>
         </p>
       ) : !items ? (
-        <p role="status">Carregando painel…</p>
+        <AtlasLoading>Carregando painel…</AtlasLoading>
       ) : (
         <div className="dashboard-grid">
           <article className="quota-card">

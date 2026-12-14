@@ -59,6 +59,17 @@ vi.mock("mapbox-gl", () => ({
   },
 }));
 
+it("keeps the map covered until the first photo request settles", async () => {
+  const { rerender } = render(<SantosMap waitingForPhotos />);
+  await waitFor(() => expect(setProps).toHaveBeenCalled());
+  expect(screen.getByRole("status")).toHaveTextContent("Carregando o mapa de Santos");
+  expect(screen.queryByText("Restaurar vista inicial")).not.toBeInTheDocument();
+  rerender(<SantosMap waitingForPhotos={false} />);
+  expect(await screen.findByText("Restaurar vista inicial")).toBeVisible();
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  setProps.mockClear();
+});
+
 it("shows chronological pin labels and pages through the grouped photos", async () => {
   const items = [
     { id: "a", longitude: -46.33, latitude: -23.95, caption: "Primeira foto" },

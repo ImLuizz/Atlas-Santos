@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import AtlasLoading from "../../components/AtlasLoading";
 import { apiFetch } from "../../lib/api-client";
 import { atlasDay } from "./paths";
 export function useResource(path, onExpired, refreshWhileVisible = false) {
@@ -59,7 +60,7 @@ export function Loaded({ resource, children }) {
         {resource.error} <button onClick={resource.reload}>Tentar novamente</button>
       </p>
     );
-  if (resource.data == null) return <p role="status">Carregando…</p>;
+  if (resource.data == null) return <AtlasLoading />;
   return children(resource.data);
 }
 export function Heading({ label, title, children }) {

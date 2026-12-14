@@ -1,0 +1,171 @@
+.atlas-wait {
+  --paper: #f8f7f1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font:
+    500 0.9rem/1.5 "DM Sans",
+    system-ui,
+    sans-serif;
+  color: #285e59;
+}
+.atlas-wait--page,
+.atlas-wait--map {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  gap: 18px;
+  padding: 24px;
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(ellipse at center, var(--paper) 25%, transparent 85%),
+    linear-gradient(90deg, #376f6810 1px, transparent 1px),
+    linear-gradient(#376f6810 1px, transparent 1px);
+  background-size:
+    auto,
+    48px 48px,
+    48px 48px;
+  background-position: center;
+}
+.atlas-wait--page {
+  min-height: 100svh;
+}
+.atlas-wait--map {
+  --paper: #eef4ee;
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+}
+.atlas-wait--page::before,
+.atlas-wait--page::after,
+.atlas-wait--map::before,
+.atlas-wait--map::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 90%;
+  height: 170%;
+  background: repeating-radial-gradient(
+    ellipse closest-side,
+    transparent 0 15px,
+    #39776a22 15.5px 16px,
+    transparent 16.5px 19px
+  );
+  mask-image: radial-gradient(closest-side, #000 45%, transparent 96%);
+  transform: rotate(-28deg);
+  top: -100%;
+  left: -47%;
+}
+.atlas-wait--page::after,
+.atlas-wait--map::after {
+  top: auto;
+  left: auto;
+  right: -47%;
+  bottom: -100%;
+}
+.bay-scene {
+  display: block;
+  width: min(100%, 410px);
+  height: auto;
+  color: var(--paper);
+}
+.atlas-wait--map .bay-scene {
+  width: min(100%, 310px);
+}
+.atlas-wait .atlas-wait-logo {
+  width: 167px;
+  height: auto;
+}
+.atlas-wait--inline {
+  min-height: 9rem;
+}
+.atlas-wait--compact {
+  align-items: flex-start;
+  padding-block: 8px;
+}
+.atlas-wait-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.atlas-wait-wave {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  height: 16px;
+}
+.atlas-wait-wave i {
+  width: 5px;
+  height: 5px;
+  background: #317868;
+  border-radius: 50%;
+}
+.bay-boat {
+  transform-origin: 192px 148px;
+  animation: bay-sail 3.2s ease-in-out infinite;
+}
+.bay-ripples {
+  animation: bay-current 2.6s ease-in-out infinite alternate;
+}
+.bay-gulls {
+  animation: bay-breeze 4s ease-in-out infinite alternate;
+}
+.atlas-wait-wave i {
+  animation: atlas-tide 1.12s ease-in-out infinite;
+}
+.atlas-wait-wave i:nth-child(2) {
+  animation-delay: 0.13s;
+}
+.atlas-wait-wave i:nth-child(3) {
+  animation-delay: 0.26s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .atlas-wait .atlas-wait-wave i,
+  .atlas-wait .bay-scene g {
+    animation-play-state: paused;
+  }
+}
+@keyframes bay-sail {
+  0%,
+  100% {
+    transform: translate(-3px, 0) rotate(-3deg);
+  }
+  27% {
+    transform: translate(0, -4px) rotate(1deg);
+  }
+  55% {
+    transform: translate(4px, 1px) rotate(3deg);
+  }
+  80% {
+    transform: translate(1px, -2px) rotate(-1deg);
+  }
+}
+@keyframes bay-current {
+  from {
+    transform: translateX(-6px);
+    opacity: 0.62;
+  }
+  to {
+    transform: translateX(5px);
+  }
+}
+@keyframes bay-breeze {
+  to {
+    transform: translate(11px, -7px);
+  }
+}
+@keyframes atlas-tide {
+  0%,
+  60%,
+  100% {
+    opacity: 0.45;
+    transform: translateY(1px);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-4px);
+  }
+}
