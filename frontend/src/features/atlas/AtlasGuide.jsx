@@ -97,8 +97,9 @@ function Illustration({ step }) {
   );
 }
 
-export default function AtlasGuide({ onDismiss, onOpenPanel }) {
+export default function AtlasGuide({ pageHelp, onDismiss, onOpenPanel }) {
   const [index, setIndex] = useState(0);
+  const help = Boolean(pageHelp);
   const dialog = useRef(null);
   const title = useRef(null);
   const current = guideSteps[index];
@@ -112,10 +113,10 @@ export default function AtlasGuide({ onDismiss, onOpenPanel }) {
       else node.removeAttribute("open");
     };
   }, []);
-  useEffect(() => title.current?.focus(), [index]);
+  useEffect(() => title.current?.focus(), [index, pageHelp]);
   return (
     <dialog
-      className="atlas-guide"
+      className={help ? "atlas-guide atlas-guide-help" : "atlas-guide"}
       ref={dialog}
       aria-labelledby="atlas-guide-title"
       aria-describedby="atlas-guide-copy"
@@ -127,16 +128,20 @@ export default function AtlasGuide({ onDismiss, onOpenPanel }) {
       <div className="guide-body">
         <header className="guide-header">
           <div>
-            <span className="guide-kicker">Primeiros passos</span>
-            <span className="guide-count">
-              {index + 1} de {guideSteps.length} · {current.label}
+            <span className="guide-kicker">
+              {help ? "Ajuda desta página" : "Primeiros passos"}
             </span>
+            {!help && (
+              <span className="guide-count">
+                {index + 1} de {guideSteps.length} · {current.label}
+              </span>
+            )}
           </div>
           <button
             type="button"
             className="guide-close"
             onClick={onDismiss}
-            aria-label="Fechar tutorial"
+            aria-label={help ? "Fechar guia" : "Fechar tutorial"}
           >
             <svg
               width="19"
@@ -151,41 +156,61 @@ export default function AtlasGuide({ onDismiss, onOpenPanel }) {
             </svg>
           </button>
         </header>
-        <Illustration step={current.id} />
-        <h2 ref={title} id="atlas-guide-title" tabIndex={-1}>
-          {current.title}
-        </h2>
-        <p id="atlas-guide-copy">{current.text}</p>
-        {current.note && <p className="guide-note">{current.note}</p>}
-        <div className="guide-actions">
-          {index === 0 ? (
-            <button type="button" onClick={onDismiss}>
-              Pular tutorial
-            </button>
-          ) : (
-            <button type="button" onClick={() => setIndex(index - 1)}>
-              Anterior
-            </button>
-          )}
-          {last ? (
-            <div className="guide-finish">
-              <button type="button" onClick={onDismiss}>
-                Concluir
-              </button>
-              <button type="button" className="guide-primary" onClick={onOpenPanel}>
-                Abrir meu painel
+        {help ? (
+          <>
+            <h2 ref={title} id="atlas-guide-title" tabIndex={-1}>
+              Como usar · {pageHelp.label}
+            </h2>
+            <ol id="atlas-guide-copy" className="guide-page-steps">
+              {pageHelp.steps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+            <div className="guide-actions guide-page-actions">
+              <button type="button" className="guide-primary" onClick={onDismiss}>
+                Entendi
               </button>
             </div>
-          ) : (
-            <button
-              type="button"
-              className="guide-primary"
-              onClick={() => setIndex(index + 1)}
-            >
-              Próximo
-            </button>
-          )}
-        </div>
+          </>
+        ) : (
+          <>
+            <Illustration step={current.id} />
+            <h2 ref={title} id="atlas-guide-title" tabIndex={-1}>
+              {current.title}
+            </h2>
+            <p id="atlas-guide-copy">{current.text}</p>
+            {current.note && <p className="guide-note">{current.note}</p>}
+            <div className="guide-actions">
+              {index === 0 ? (
+                <button type="button" onClick={onDismiss}>
+                  Pular tutorial
+                </button>
+              ) : (
+                <button type="button" onClick={() => setIndex(index - 1)}>
+                  Anterior
+                </button>
+              )}
+              {last ? (
+                <div className="guide-finish">
+                  <button type="button" onClick={onDismiss}>
+                    Concluir
+                  </button>
+                  <button type="button" className="guide-primary" onClick={onOpenPanel}>
+                    Abrir meu painel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="guide-primary"
+                  onClick={() => setIndex(index + 1)}
+                >
+                  Próximo
+                </button>
+              )}
+            </div>
+          </>
+        )}
       </div>
     </dialog>
   );

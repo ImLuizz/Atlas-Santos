@@ -249,3 +249,44 @@
     height: 42px;
   }
 }
+
+.atlas-guide-help {
+  width: min(570px, calc(100% - 28px));
+}
+.guide-page-steps {
+  list-style: none;
+  counter-reset: page-step;
+  display: grid;
+  gap: 9px;
+  padding: 0;
+  margin: 16px 0 0;
+}
+.guide-page-steps li {
+  counter-increment: page-step;
+  display: grid;
+  grid-template-columns: 25px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  border: 1px solid #d5e4e3;
+  border-radius: 11px;
+  padding: 10px 12px;
+  background: #f8fbfa;
+  color: #3e5660;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.guide-page-steps li::before {
+  content: counter(page-step);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #dfefea;
+  color: #155e58;
+  font-size: 12px;
+  font-weight: 800;
+}
+.guide-page-actions {
+  justify-content: flex-end;
+}

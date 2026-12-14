@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import AtlasGuide, { markGuideSeen, readGuideSeen } from "../features/atlas/AtlasGuide";
-import { atlasLabels } from "../features/atlas/guide-content";
+import { atlasLabels, helpByView } from "../features/atlas/guide-content";
 
 beforeEach(() => {
   const values = new Map();
@@ -13,7 +13,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-function Harness({ id = "first", onPanel = () => {} }) {
+function Harness({ id = "first", page = "map", onPanel = () => {} }) {
   const [open, setOpen] = useState(() => (readGuideSeen(id) ? null : "intro"));
   function close() {
     markGuideSeen(id);
@@ -21,8 +21,10 @@ function Harness({ id = "first", onPanel = () => {} }) {
   }
   return (
     <>
+      <button onClick={() => setOpen("help")}>Como usar</button>
       {open && (
         <AtlasGuide
+          pageHelp={open === "help" ? helpByView[page] : undefined}
           onDismiss={close}
           onOpenPanel={() => {
             close();
@@ -60,12 +62,30 @@ it("apresenta mapa, galeria e o caminho real para o envio; pode abrir Meu painel
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
-it("registra que o tutorial foi pulado neste navegador por conta", () => {
+it("mantém a escolha de pular por conta e abre somente a ajuda da tela atual", () => {
   const first = render(<Harness />);
   fireEvent.click(screen.getByRole("button", { name: "Pular tutorial" }));
   first.unmount();
+
   const restored = render(<Harness />);
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Como usar" }));
+  const modal = screen.getByRole("dialog");
+  expect(within(modal).getByRole("heading", { name: "Como usar · Mapa" })).toHaveFocus();
+  expect(within(modal).getByText(/ordem das primeiras visitas/)).toBeVisible();
+  expect(
+    within(modal).queryByText(/fotos deitadas|autorize a localização/)
+  ).not.toBeInTheDocument();
+  fireEvent.click(within(modal).getByRole("button", { name: "Entendi" }));
+
+  restored.rerender(<Harness page="gallery" />);
+  fireEvent.click(screen.getByRole("button", { name: "Como usar" }));
+  expect(screen.getByRole("heading", { name: "Como usar · Galeria" })).toHaveFocus();
+  expect(screen.getByText(/fotos deitadas/)).toBeVisible();
+  expect(
+    screen.queryByText(/ordem das primeiras visitas|autorize a localização/)
+  ).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Fechar guia" }));
   restored.unmount();
   render(<Harness id="second" />);
   expect(

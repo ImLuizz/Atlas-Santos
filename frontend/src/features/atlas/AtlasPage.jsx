@@ -16,7 +16,7 @@ import { atlasDay, atlasPaths, atlasView } from "./paths";
 import Conclusion from "../admin/Conclusion";
 import Dashboard from "./Dashboard";
 import AtlasGuide, { markGuideSeen, readGuideSeen } from "./AtlasGuide";
-import { atlasLabels } from "./guide-content";
+import { atlasLabels, helpByView } from "./guide-content";
 
 const icons = {
   map: (
@@ -83,6 +83,7 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
   const [guideMode, setGuideMode] = useState(() =>
     guideEnabled && !readGuideSeen(account.id) ? "intro" : null
   );
+  const helpButton = useRef(null);
   const mainContent = useRef(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [day, setDay] = useState(() =>
@@ -95,6 +96,7 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
   const profileMenu = useRef(null);
   const captain = account.role === "capitao";
   const explorer = ["map", "gallery"].includes(view);
+  const pageHelp = helpByView[view];
 
   const admin = account.role === "administracao";
   const management = ["review", "route", "descriptions"].includes(view);
@@ -165,7 +167,7 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
     setGuideMode(null);
     if (openPanel) navigate("dashboard");
     window.requestAnimationFrame(() => {
-      mainContent.current?.focus();
+      (openPanel ? mainContent : helpButton).current?.focus();
     });
   }
 
@@ -283,6 +285,16 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
               </>
             )}
           </div>
+          {guideEnabled && pageHelp && (
+            <button
+              type="button"
+              ref={helpButton}
+              className="atlas-help"
+              onClick={() => setGuideMode("help")}
+            >
+              <span aria-hidden="true">ⓘ</span> Como usar
+            </button>
+          )}
         </div>
         {explorer && (
           <>
@@ -385,6 +397,7 @@ export default function AtlasPage({ account, onLogout, leaving, onSessionExpired
       </main>
       {guideEnabled && guideMode && (
         <AtlasGuide
+          pageHelp={guideMode === "help" ? pageHelp : undefined}
           onDismiss={() => dismissGuide()}
           onOpenPanel={() => dismissGuide(true)}
         />
