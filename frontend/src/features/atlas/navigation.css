@@ -1,4 +1,6 @@
 .team-atlas .sidebar {
+  --nav-inset: 12px;
+  --brand-width: 188px;
   position: fixed;
   inset: 0 auto 0 0;
   width: 244px;
@@ -10,13 +12,17 @@
   z-index: 30;
 }
 .team-atlas .brand {
-  height: 55px;
+  min-height: 70px;
+  flex: 0 0 70px;
   display: flex;
   align-items: center;
 }
 .team-atlas .brand img {
-  width: 142px;
+  display: block;
+  width: var(--brand-width);
   filter: brightness(0) invert(1);
+  /* Align the visible artwork, not the PNG's transparent padding. */
+  transform: translate(calc(var(--nav-inset) - var(--brand-width) * 0.1054), -3.5%);
 }
 .team-atlas .nav-item {
   width: 100%;
@@ -26,10 +32,14 @@
   border: 0;
   color: #a9bbc1;
   background: transparent;
-  padding: 12px;
+  padding: 12px var(--nav-inset);
   border-radius: 9px;
   text-align: left;
   margin: 2px 0;
+}
+.team-atlas .nav-item > svg,
+.team-atlas .nav-item.active::after {
+  flex: none;
 }
 .team-atlas .nav-item:hover,
 .team-atlas .nav-item.active {
@@ -308,7 +318,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  margin: 26px -4px 10px;
+  margin: 18px -4px 10px;
   padding: 0 4px;
 }
 .team-atlas .profile-menu {
@@ -408,16 +418,17 @@
     padding-bottom: 12px;
   }
   .team-atlas .brand {
-    height: 42px;
+    min-height: 60px;
+    flex-basis: 60px;
   }
-  .team-atlas .brand img {
-    width: 120px;
+  .team-atlas .sidebar {
+    --brand-width: 166px;
   }
   .team-atlas .sidebar nav {
     margin-top: 15px;
   }
   .team-atlas .nav-item {
-    padding: 9px 12px;
+    padding: 9px var(--nav-inset);
   }
   .team-atlas .profile-menu .profile {
     padding: 8px 5px;
@@ -425,7 +436,7 @@
 }
 @media (max-width: 760px) {
   .team-atlas .sidebar nav {
-    margin-top: 20px;
+    margin-top: 14px;
   }
   .team-atlas .nav-item {
     min-height: 46px;
@@ -503,10 +514,7 @@
 .team-atlas .brand a {
   display: block;
 }
-/* Reserve the original label's space without displaying demo controls. */
-.team-atlas .brand {
-  margin-bottom: 40px;
-}
+
 .team-atlas .quota-card > a {
   display: inline-block;
   background: var(--deep);
