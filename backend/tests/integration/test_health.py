@@ -6,12 +6,7 @@ from httpx import AsyncClient
 async def test_root_health_endpoint(async_client: AsyncClient):
     response = await async_client.get("/health")
     assert response.status_code == 200
-    data = response.json()
-    assert "status" in data
-    assert data["app_name"] == "Atlas Santos API"
-    assert "version" in data
-    assert "timestamp" in data
-    assert data["database"] == "connected"
+    assert response.json() == {"status": "healthy"}
 
 
 @pytest.mark.asyncio
@@ -20,7 +15,7 @@ async def test_api_v1_health_endpoint(async_client: AsyncClient):
     assert response.status_code == 200
     data = response.json()
     assert "status" in data
-    assert data["environment"] == "test"
+    assert data == {"status": "healthy"}
 
 
 @pytest.mark.asyncio
@@ -31,4 +26,4 @@ async def test_database_unavailable(async_client: AsyncClient, monkeypatch):
     monkeypatch.setattr("app.api.v1.endpoints.health.check_db_connection", unavailable)
     response = await async_client.get("/health")
     assert response.status_code == 503
-    assert response.json()["database"] == "disconnected"
+    assert response.json() == {"status": "degraded"}

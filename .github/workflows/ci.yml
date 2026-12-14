@@ -17,7 +17,7 @@ jobs:
       - name: Conferir página, API e fila
         run: |
           curl -fsS http://localhost:5173/ | grep -i 'Atlas Santos'
-          curl -fsS http://localhost:8000/api/v1/health | jq -e '.status == "healthy" and .database == "connected"'
+          curl -fsS http://localhost:8000/api/v1/health | jq -e '.status == "healthy"'
           docker compose exec -T worker python -m app.worker.main --single-pass
       - name: Conferir sessão pelo proxy da interface
         run: |

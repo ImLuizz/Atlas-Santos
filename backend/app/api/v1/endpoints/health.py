@@ -1,54 +1,26 @@
 from datetime import UTC, datetime, timedelta
-from typing import Literal
 
 from app.core.config import settings
 from app.db.session import check_db_connection, get_db
 from app.integrations.storage.backup import last_backup
 from app.integrations.usage import calls_today, daily_limits
+from app.modules.auth.dependencies import require_roles
+from app.modules.auth.models import UserRole
 from app.modules.routes.models import Route
 from app.worker.models import JobRecord, JobStatus
 from fastapi import APIRouter, Depends, Response
-from pydantic import BaseModel, Field
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter()
 
 
-class HealthResponse(BaseModel):
-    status: Literal["healthy", "degraded"] = Field(
-        description="Overall service health status"
-    )
-    app_name: str = Field(description="Name of the application")
-    version: str = Field(description="Application semantic version")
-    environment: str = Field(description="Runtime environment")
-    timestamp: datetime = Field(description="Current UTC timestamp")
-    database: Literal["connected", "disconnected"] = Field(
-        description="Database connectivity status"
-    )
+admin = [Depends(require_roles(UserRole.ADMINISTRACAO))]
 
 
-@router.get(
-    "/health",
-    response_model=HealthResponse,
-    responses={503: {"model": HealthResponse, "description": "Database unavailable"}},
-    summary="Health check probe",
-    description="Returns service availability, version, and database connectivity.",
-)
-async def get_health(
-    response: Response, session: AsyncSession = Depends(get_db)
-) -> HealthResponse:
-    db_ok = await check_db_connection(session)
-    if not db_ok:
-        response.status_code = 503
-    return HealthResponse(
-        status="healthy" if db_ok else "degraded",
-        app_name=settings.APP_NAME,
-        version=settings.APP_VERSION,
-        environment=settings.ENVIRONMENT,
-        timestamp=datetime.now(UTC),
-        database="connected" if db_ok else "disconnected",
-    )
+@router.get("/health")
+async def get_health(response: Response, session: AsyncSession = Depends(get_db)):
+    return probe(response, await check_db_connection(session))
 
 
 def probe(response: Response, healthy: bool):
@@ -58,7 +30,7 @@ def probe(response: Response, healthy: bool):
     return {"status": "healthy" if healthy else "degraded"}
 
 
-@router.get("/health/queue")
+@router.get("/health/queue", dependencies=admin)
 async def check_routes(response: Response, db: AsyncSession = Depends(get_db)):
     now = datetime.now(UTC)
     stale = now - timedelta(seconds=2 * settings.JOB_TIMEOUT_SECONDS)
@@ -91,7 +63,7 @@ async def check_routes(response: Response, db: AsyncSession = Depends(get_db)):
     return probe(response, blocked is None)
 
 
-@router.get("/health/usage")
+@router.get("/health/usage", dependencies=admin)
 async def check_usage(response: Response, db: AsyncSession = Depends(get_db)):
     now = datetime.now(UTC)
     for service, limit in daily_limits().items():
@@ -100,10 +72,19 @@ async def check_usage(response: Response, db: AsyncSession = Depends(get_db)):
     return probe(response, True)
 
 
-@router.get("/health/media-backup")
+@router.get("/health/media-backup", dependencies=admin)
 async def check_backup(response: Response, db: AsyncSession = Depends(get_db)):
     if not settings.PHOTO_BACKUP_ENABLED:
         return {"status": "disabled"}
     last = await last_backup(db)
     threshold = datetime.now(UTC) - timedelta(hours=26)
     return probe(response, last is not None and last.replace(tzinfo=UTC) >= threshold)
+
+
+@router.get("/health/monitor")
+async def monitor(response: Response, db: AsyncSession = Depends(get_db)):
+    # O monitor só precisa saber se alguém deve intervir.
+    for check in (check_routes, check_usage, check_backup):
+        if (await check(response, db))["status"] == "degraded":
+            return probe(response, False)
+    return probe(response, True)

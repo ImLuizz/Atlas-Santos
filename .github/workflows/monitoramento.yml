@@ -17,13 +17,7 @@ jobs:
         run: curl -fsS --max-time 15 --retry 2 "$ATLAS/" | grep -qi 'Atlas Santos'
       - name: API e PostgreSQL pelo proxy
         if: always()
-        run: curl -fsS --max-time 15 --retry 2 "$ATLAS/api/v1/health" | jq -e '.status == "healthy" and .database == "connected"'
-      - name: Fila de trajetos
+        run: curl -fsS --max-time 15 --retry 2 "$ATLAS/api/v1/health" | jq -e '.status == "healthy"'
+      - name: Conferir fila, consumo e cópia opcional pelo estado geral
         if: always()
-        run: curl -fsS --max-time 15 --retry 1 "$ATLAS/api/v1/health/queue" | jq -e '.status == "healthy"'
-      - name: Consumo abaixo de 80% das cotas diárias
-        if: always()
-        run: curl -fsS --max-time 15 "$ATLAS/api/v1/health/usage" | jq -e '.status == "healthy"'
-      - name: Cópia de fotos quando habilitada
-        if: always()
-        run: curl -fsS --max-time 15 "$ATLAS/api/v1/health/media-backup" | jq -e '.status == "healthy" or .status == "disabled"'
+        run: curl -fsS --max-time 15 --retry 1 "$ATLAS/api/v1/health/monitor" | jq -e '.status == "healthy"'

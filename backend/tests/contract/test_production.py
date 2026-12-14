@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 from app.core.config import settings
 from app.integrations.usage import reserve_call
 from app.main import create_app
+from app.modules.auth.seed import seed_accounts
 from app.worker.models import JobRecord, JobStatus
 from httpx import ASGITransport, AsyncClient
 
@@ -18,7 +19,30 @@ async def test_production_docs_off_even_with_debug(monkeypatch):
             assert (await client.get(path)).status_code == 404
 
 
-async def test_route_health_minimal_and_current(async_client, db_session):
+async def login_admin(client, db_session, monkeypatch):
+    monkeypatch.setattr(settings, "COOKIE_SECURE", False)
+    await seed_accounts(db_session)
+    assert (await client.get("/api/v1/health/monitor")).json() == {"status": "healthy"}
+
+    async def login(name):
+        result = await client.post(
+            "/api/v1/auth/login",
+            headers={"X-Atlas-Request": "1"},
+            json={"email": name + "@atlas.test", "password": "Santos2026!"},
+        )
+        assert result.status_code == 200
+
+    details = ["/api/v1/health/" + s for s in ["queue", "usage", "media-backup"]]
+    for url in details:
+        assert (await client.get(url)).status_code == 401
+    await login("ana")
+    for url in details:
+        assert (await client.get(url)).status_code == 403
+    await login("admin")
+
+
+async def test_route_health_minimal_and_current(async_client, db_session, monkeypatch):
+    await login_admin(async_client, db_session, monkeypatch)
     path = "/api/v1/health/queue"
     assert (await async_client.get(path)).status_code == 200
     old = datetime.now(UTC) - timedelta(hours=1)
@@ -28,6 +52,7 @@ async def test_route_health_minimal_and_current(async_client, db_session):
     response = await async_client.get(path)
     assert response.status_code == 503
     assert response.json() == {"status": "degraded"}
+    assert (await async_client.get("/api/v1/health/monitor")).status_code == 503
     job.status = JobStatus.PROCESSING
     job.started_at = old
     await db_session.commit()
@@ -37,7 +62,8 @@ async def test_route_health_minimal_and_current(async_client, db_session):
     assert (await async_client.get(path)).status_code == 200
 
 
-async def test_usage_and_optional_backup(async_client, monkeypatch):
+async def test_usage_and_optional_backup(async_client, db_session, monkeypatch):
+    await login_admin(async_client, db_session, monkeypatch)
     path = "/api/v1/health/usage"
     monkeypatch.setattr(settings, "GEMINI_DAILY_LIMIT", 5)
     for _ in range(3):
